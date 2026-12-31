@@ -1,7 +1,6 @@
 /**
  * Every record DAYBOOK keeps. Types are inferred from these schemas; the schemas themselves are
  * only loaded when a backup is restored, so they cost nothing during ordinary use.
- * Table names match supabase/schema.sql.
  */
 import { z } from 'zod';
 
@@ -61,6 +60,8 @@ export const schemas = {
     journalStart: z.enum(['free', 'guided']),
     journalLines: z.boolean(),
     hidePreviews: z.boolean(),
+    /** The person's own mail script: where it is, and the key it asks for. */
+    mail: z.object({ url: label, key: label }).nullable(),
     /** `forgotten` is when someone asked for the lock to come off without its passphrase. */
     journalLock: z.object({ salt: label, hash: label, forgotten: z.string().nullable().optional() }).nullable(),
     wellness: z.array(z.object({ id, label })).max(20),

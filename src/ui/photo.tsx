@@ -1,6 +1,7 @@
 import { ImagePlus } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { fileUrl, saveFile } from '../data/store';
+import { fileUrl, saveFile, useData } from '../data/store';
+import { useSync } from '../sync/state';
 import { cn } from './cn';
 import { Skeleton } from './display';
 import { toast } from './toast';
@@ -47,14 +48,17 @@ export async function keepPhoto(file: File | undefined | null): Promise<{ id: st
 
 export function useMediaUrl(id: string | null | undefined): string | null | undefined {
   const [url, setUrl] = useState<string | null | undefined>(undefined);
+  // a photo from another device may be on its way: look again when its record arrives, or when Google Drive is back
+  const here = useData((s) => !!id && !!s.journal_media[id]);
+  const again = useSync((s) => url === null && s.status === 'synced');
   useEffect(() => {
     let live = true;
-    setUrl(undefined);
+    setUrl((u) => (u === null ? null : undefined));
     if (id) void fileUrl(id).then((u) => live && setUrl(u));
     return () => {
       live = false;
     };
-  }, [id]);
+  }, [id, here, again]);
   return url;
 }
 

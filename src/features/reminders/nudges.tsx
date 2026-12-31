@@ -87,4 +87,4 @@ export function WaterNudge({ className }: { className?: string }) {
     </div>
   );
 }
-export const ONLY_OPEN = 'Reminders ring while Daybook is open in a tab, even in the background. Anything missed is waiting in the notification centre when you return.';
+export const ONLY_OPEN = 'These ring while Daybook is open in a tab, even in the background. Anything missed is waiting in the notification centre when you return.';

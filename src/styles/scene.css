@@ -214,6 +214,20 @@
   35% { opacity: 1; }
 }
 
+/* an emoji that pops in while small ones drift up around it */
+.emoji-pop { animation: emoji-pop 0.75s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+.emoji-drift { opacity: 0; animation: emoji-drift 1.9s ease-out both; }
+@keyframes emoji-pop {
+  0% { transform: scale(0) rotate(-24deg); }
+  60% { transform: scale(1.18) rotate(8deg); }
+  100% { transform: none; }
+}
+@keyframes emoji-drift {
+  0% { opacity: 0; transform: translate(-50%, 0) scale(0.5); }
+  25% { opacity: 0.95; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--x)), -3.4em) scale(1); }
+}
+
 /* small pictures beside a kind word */
 .cheer-art .cheer-ripple { transform-box: fill-box; transform-origin: center; animation: ripple 1.5s ease-out 2 both; }
 .cheer-art .cheer-drop { transform-box: fill-box; transform-origin: 50% 0; animation: drip 0.7s cubic-bezier(0.3, 0, 0.3, 1.4) both; }

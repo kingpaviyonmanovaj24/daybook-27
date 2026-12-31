@@ -1,6 +1,7 @@
 import { ArrowLeft } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSidebar } from '../../app/Sidebar';
+import { apart, BigEmoji } from './Emoji';
 import { wordsFor } from '../../data/cheers';
 import { leave, useStage } from '../../scene/stage';
 import { useDiary } from '../../logic/diary';
@@ -37,7 +38,8 @@ function Caption() {
       <div className={cn('mountain-words flex h-full flex-col px-5 pt-20 pb-28 sm:px-8 lg:pt-[6.5rem] lg:pr-12 lg:pb-12', narrow ? 'lg:pl-[calc(88px+2rem)]' : 'lg:pl-[calc(246px+2rem)]')}>
         <div role="status">
           <p className="text-[1rem]">{mode === 'day' ? 'Today’s climb' : 'The climb of 2027'}</p>
-          <p className="mt-3 max-w-[13ch] font-serif text-[clamp(2rem,1.3rem+2.6vw,3.6rem)] leading-[1.08] font-medium tracking-[-0.02em]">{line.words}</p>
+          <p className="mt-3 max-w-[13ch] font-serif text-[clamp(2rem,1.3rem+2.6vw,3.6rem)] leading-[1.08] font-medium tracking-[-0.02em]">{apart(line.words).words}</p>
+          <BigEmoji key={line.words} emoji={apart(line.words).emoji} className="mt-4 text-[clamp(3rem,2.4rem+2vw,4.4rem)]" />
           {cheer?.title && <p className="mt-4 max-w-[24rem] text-[1rem] text-sky-ink-2">{cheer.title}</p>}
         </div>
         <div className="mt-auto flex flex-wrap items-center justify-between gap-3">

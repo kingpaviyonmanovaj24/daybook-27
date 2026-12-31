@@ -1,8 +1,11 @@
 import { AnimatePresence } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Art } from './Art';
+import { apart, BigEmoji } from './Emoji';
 import { Summit } from './Summit';
+import { WaterMoment } from './WaterMoment';
+import { settings } from '../../data/store';
 import { openJourney } from '../journey/state';
 import { prepare } from '../../scene/look';
 import { consider, forget } from '../../scene/stage';
@@ -19,6 +22,8 @@ const BREATH = 90;
 export function Cheers() {
   const go = useNavigate();
   const [summit, setSummit] = useState(false);
+  const [water, setWater] = useState<{ line: string; target: number } | null>(null);
+  const dry = useCallback(() => setWater(null), []);
   useEffect(() => {
     let heard: Cheer[] = [];
     let timer = 0;
@@ -30,11 +35,16 @@ export function Cheers() {
         chime('done');
         return;
       }
+      if (top.kind === 'water') {
+        chime('done');
+        setWater({ line: wordsFor('water'), target: settings().waterTarget ?? 0 });
+        return;
+      }
       const great = top.kind === 'day' || top.kind === 'milestone' || top.kind === 'goal';
-      if (great || top.kind === 'water') chime('done');
-      toast(wordsFor(top.kind), {
-        kind: 'cheer', slot: 'cheer', art: <Art kind={top.kind} />, detail: top.detail ?? (top.kind === 'water' && top.title ? `${top.title}, all of it.` : undefined), life: great ? 7000 : top.kind === 'water' || top.kind === 'focus' ? 6000 : 3600,
-        tint: top.kind === 'water' ? 'blue' : undefined,
+      if (great) chime('done');
+      const { words, emoji } = apart(wordsFor(top.kind));
+      toast(words, {
+        kind: 'cheer', slot: 'cheer', art: <><Art kind={top.kind} /><BigEmoji emoji={emoji} className="mr-1 text-[2.1rem]" /></>, detail: top.detail, life: great ? 7000 : top.kind === 'focus' ? 6000 : 4500,
         ...(top.kind === 'day' && { action: { label: 'See the view', run: () => (void go('/today'), openJourney('day')) } }),
       });
     };
@@ -55,6 +65,7 @@ export function Cheers() {
   return (
     <>
       <Mountain />
+      <AnimatePresence>{water && <WaterMoment {...water} onDone={dry} />}</AnimatePresence>
       <AnimatePresence>{summit && <Summit onDone={() => setSummit(false)} />}</AnimatePresence>
     </>
   );

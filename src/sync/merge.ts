@@ -48,7 +48,8 @@ export interface Merged {
 export function merge(table: TableName, base: AnyRow | null, mine: AnyRow, theirs: AnyRow): Merged {
   const a = mine as unknown as Loose;
   const b = theirs as unknown as Loose;
-  const mineIsNewer = mine.updatedAt > theirs.updatedAt;
+  if (same(a, b)) return { row: theirs, copy: null };
+  const mineIsNewer = mine.updatedAt === theirs.updatedAt ? fixed(a) > fixed(b) : mine.updatedAt > theirs.updatedAt;
   if (!base) {
     // a record laid out by a new diary, and never touched, gives way to one that was
     if (untouched(table, mine)) return { row: theirs, copy: null };
@@ -58,16 +59,19 @@ export function merge(table: TableName, base: AnyRow | null, mine: AnyRow, their
       const [first, second] = mine.createdAt <= theirs.createdAt ? [a, b] : [b, a];
       return { row: { ...first, seen: first.seen ?? second.seen, updatedAt: after(mine, theirs) } as unknown as AnyRow, copy: null };
     }
+    if (table === 'user_settings') return { row: mineIsNewer ? mine : theirs, copy: null };
+  }
+  if (!base && (table === 'day_notes' || table === 'review_entries' || table === 'monthly_plans')) {
     const [newer, older] = mineIsNewer ? [a, b] : [b, a];
-    if (table !== 'day_notes' && table !== 'review_entries' && table !== 'monthly_plans') return { row: newer as unknown as AnyRow, copy: null };
     // pages with one record a day: what only one side filled in is kept
     const blank = (v: unknown) => v === null || v === undefined || v === '' || v === false || v === 0 || (Array.isArray(v) && !v.some(Boolean)) || (plain(v) && !Object.keys(v).length);
     const row = Object.fromEntries(Object.entries(newer).map(([k, v]) => [k, blank(v) ? (older[k] ?? v) : SETS.has(k) && words(v) && words(older[k]) ? joined([v, older[k]]) : plain(v) && plain(older[k]) ? { ...older[k], ...v } : v]));
     return { row: { ...row, updatedAt: after(mine, theirs) } as unknown as AnyRow, copy: null };
   }
-  const o = base as unknown as Loose;
+  // everything else, such as a diary carried over by a backup and then written in on both sides: the later choice, and all of the writing
+  const o = (base ?? {}) as unknown as Loose;
   const out: Loose = {};
-  for (const k of new Set([...Object.keys(b), ...Object.keys(a)])) out[k] = k === 'id' || k === 'createdAt' ? b[k] : k === 'updatedAt' ? '' : field(k, o[k], a[k], b[k], mineIsNewer, false);
+  for (const k of new Set([...Object.keys(b), ...Object.keys(a)])) out[k] = k === 'id' ? b[k] : k === 'createdAt' ? (String(a[k]) < String(b[k]) ? a[k] : b[k]) : k === 'updatedAt' ? '' : field(k, o[k], a[k], b[k], mineIsNewer, false);
   let copy: AnyRow | null = null;
   if (table === 'journal_entries') {
     const mineWrote = !same(a.html, o.html);
@@ -83,9 +87,13 @@ export function merge(table: TableName, base: AnyRow | null, mine: AnyRow, their
   }
   const row = { ...out, updatedAt: '' } as unknown as AnyRow;
   const settled = (x: Loose) => same({ ...out, updatedAt: '' }, { ...x, updatedAt: '' });
-  row.updatedAt = settled(b) ? theirs.updatedAt : settled(a) && mineIsNewer ? mine.updatedAt : after(mine, theirs);
+  const [asMine, asTheirs] = [settled(a), settled(b)];
+  // when one of the two already says it all it stands, the later one if both do
+  row.updatedAt = asTheirs && !(asMine && mineIsNewer) && mine.updatedAt !== theirs.updatedAt ? theirs.updatedAt : asMine && mineIsNewer && mine.updatedAt !== theirs.updatedAt ? mine.updatedAt : after(mine, theirs);
   return { row, copy };
 }
+/** For two changes in the same millisecond: any order will do, as long as every device picks the same one. */
+const fixed = (row: Loose) => JSON.stringify(row, (_, v: unknown) => (plain(v) ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => (x < y ? -1 : 1))) : v));
 /** Later than both, so that the merged record wins everywhere, even if a device's clock is off. */
 const after = (a: AnyRow, b: AnyRow) => new Date(Math.max(Date.parse(a.updatedAt), Date.parse(b.updatedAt)) + 1).toISOString();
 const untouched = (table: TableName, row: AnyRow) => (table === 'user_settings' ? !(row as Row<'user_settings'>).onboarded : table === 'placement_topics' && row.createdAt === row.updatedAt);

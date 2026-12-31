@@ -6,12 +6,12 @@ import { MoodPicker, WaterAdd } from '../health/forms';
 import { useCovered } from '../journal/lock';
 import { WaterGlass } from '../health/WaterGlass';
 import { EditWaterTarget } from '../health/WaterTarget';
-import { saveDay, setHabit } from '../../logic/actions';
+import { saveDay, setHabit, setWaterTarget } from '../../logic/actions';
 import { streakOf } from '../../logic/habits';
 import { excerpt } from '../../logic/entries';
 import { useDiary, type Day, type Diary, type HabitOn } from '../../logic/diary';
 import { monthWaiting, planId } from '../../logic/reset';
-import { rows, saveSettings, useRow, useSettings } from '../../data/store';
+import { rows, useRow, useSettings } from '../../data/store';
 import { local, useClock } from '../../lib/clock';
 import { addDays, clockTime, daysAway, inYear, LAST_DAY, monthName, monthOf, range, relativeDay, type DateKey } from '../../lib/dates';
 import type { DayNote } from '../../data/types';
@@ -156,7 +156,7 @@ export function TargetPrompt({ water }: { water: number }) {
       <p className="t-label">
         Needs differ from person to person. Choose a daily target that suits you:{' '}
         {[1500, 2000, 2500, 3000].map((n) => (
-          <button key={n} type="button" onClick={() => saveSettings({ waterTarget: n })} className="mt-1 mr-1.5 rounded-md bg-well px-2 py-0.5 font-mono text-[0.8rem] text-ink transition hover:bg-well-2">
+          <button key={n} type="button" onClick={() => setWaterTarget(n)} className="mt-1 mr-1.5 rounded-md bg-well px-2 py-0.5 font-mono text-[0.8rem] text-ink transition hover:bg-well-2">
             {(n / 1000).toFixed(1)} L
           </button>
         ))}

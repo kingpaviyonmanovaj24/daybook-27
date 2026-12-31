@@ -1,5 +1,5 @@
 /** What people do in the diary, expressed once so every screen does it the same way. */
-import { build, data, discardFiles, patch, put, rows, settings, write, type Draft } from '../data/store';
+import { build, data, discardFiles, patch, put, rows, saveSettings, settings, write, type Draft } from '../data/store';
 import type { Write } from '../data/adapter';
 import { clock, instant } from '../lib/clock';
 import { addDays, FIRST_DAY, type DateKey } from '../lib/dates';
@@ -134,19 +134,29 @@ export function deleteHabit(h: Habit): () => void {
 /* ---- health ------------------------------------------------------------ */
 
 export function addWater(ml: number, date: DateKey): Row<'water_logs'> {
-  const before = readDiary().day(date).water;
   const row = put('water_logs', { date, time: clock().time, ml: Math.round(ml) });
-  const target = settings().waterTarget;
-  // the first time today's target is crossed, and only then
-  if (target && date === clock().today && before < target && before + row.ml >= target) cheerOnce('water', `${target.toLocaleString('en-US')} ml`);
+  if (date === clock().today) cheerWater();
   return row;
 }
-/** Celebrates something at most once a day, on every device. */
-export function cheerOnce(kind: CheerKind, title?: string, detail?: string) {
+/** Each goal is celebrated once a day, whether the last glass or the new goal itself made it enough. A higher goal is a new one; a lower one is not. */
+function cheerWater() {
+  const { waterTarget } = settings();
+  const { today } = clock();
+  if (!waterTarget || readDiary().day(today).water < waterTarget) return;
+  const highest = Math.max(0, ...(data().day_notes[`day:${today}`]?.cheered ?? []).filter((x) => x.startsWith('water:')).map((x) => Number(x.slice(6)) || 0));
+  if (waterTarget > highest) cheerOnce('water', `${waterTarget.toLocaleString('en-US')} ml`, undefined, `water:${waterTarget}`);
+}
+/** The one water target, from whichever page it is set. Nothing already logged is touched. */
+export function setWaterTarget(waterTarget: number | null) {
+  saveSettings({ waterTarget });
+  cheerWater();
+}
+/** Celebrates something at most once a day, on every device. `mark` is what is remembered of it. */
+export function cheerOnce(kind: CheerKind, title?: string, detail?: string, mark: string = kind) {
   const { today } = clock();
   const cheered = data().day_notes[`day:${today}`]?.cheered ?? [];
-  if (cheered.includes(kind)) return;
-  saveDay(today, { cheered: [...cheered, kind] });
+  if (cheered.includes(mark)) return;
+  saveDay(today, { cheered: [...cheered, mark] });
   cheer(kind, title, detail);
 }
 export const setMood = (date: DateKey, mood: Mood, note?: string) =>

@@ -94,7 +94,7 @@ function Pages() {
       {!all.length ? (
         <div className="paper rise mx-auto max-w-2xl px-8 py-20 text-center">
           <p className="font-serif text-[1.7rem] leading-snug">The first page is the quietest one.</p>
-          <p className="mx-auto mt-3 max-w-sm leading-relaxed opacity-75">Write a line, a list or a whole evening. It stays on this device, and only you can read it.</p>
+          <p className="mx-auto mt-3 max-w-sm leading-relaxed opacity-75">Write a line, a list or a whole evening. Only you can read it.</p>
           <Button variant="primary" size="lg" icon={PenLine} className="mt-8" onClick={() => go('/journal/new')}>
             Begin
           </Button>

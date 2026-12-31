@@ -4,6 +4,8 @@ import { patch, put, rows, useData, useSettings, type Draft } from '../../data/s
 import { EXERCISE, EXERCISES, MOODS } from '../../data/constants';
 import { useToday } from '../../lib/clock';
 import { duration, relativeDay, sleepSpan, type DateKey } from '../../lib/dates';
+import { sipWords } from '../../data/cheers';
+import { readDiary } from '../../logic/diary';
 import { addWater, clearMood, setMood } from '../../logic/actions';
 import { remove } from '../../data/store';
 import type { ExerciseLog, Mood, SleepLog } from '../../data/types';
@@ -22,7 +24,9 @@ export function WaterAdd({ date, onAdded, compact }: { date: DateKey; onAdded?: 
   const [custom, setCustom] = useState(false);
   const add = (n: number) => {
     const row = addWater(n, date);
-    toastUndo(`${ml(n)} added`, () => void remove('water_logs', row.id));
+    const { water, waterTarget } = readDiary().day(date);
+    const left = waterTarget ? waterTarget - water : 0;
+    toast(`${ml(n)} added. ${sipWords(waterTarget ? water / waterTarget : 0)}`, { slot: 'sip', detail: left > 0 ? `${ml(left)} to go` : waterTarget ? undefined : 'Set a daily target to see how far you are.', action: { label: 'Undo', run: () => void remove('water_logs', row.id) } });
     onAdded?.();
   };
   return (

@@ -9,6 +9,7 @@ import { setRoom, useRoom } from '../../app/room';
 import { MoodFace } from '../health/forms';
 import { setMood } from '../../logic/actions';
 import { blankEntry, countWords, dailyEntry } from '../../logic/entries';
+import { useSync } from '../../sync/state';
 import { data, newId, patch, put, remove, rows, useData, useRow, useSaveState, useSettings, type Draft } from '../../data/store';
 import { ENTRY_TYPE, ENTRY_TYPES, MOOD, MOODS } from '../../data/constants';
 import type { JournalEntry } from '../../data/types';
@@ -302,6 +303,7 @@ function Writer({ id, start }: { id: string; start: Entry }) {
 
 function Details({ e, onChange, onDelete }: { e: Entry; onChange: (c: Partial<JournalEntry>) => void; onDelete?: () => void }) {
   const today = useToday();
+  const connected = useSync((s) => s.status !== 'off');
   const table = useData((s) => s.journal_entries);
   const all = useMemo(() => rows<'journal_entries'>(table), [table]);
   const tags = useMemo(() => [...new Set(all.flatMap((x) => x.tags))], [all]);
@@ -356,7 +358,7 @@ function Details({ e, onChange, onDelete }: { e: Entry; onChange: (c: Partial<Jo
           </button>
         )}
       </div>
-      <p className="t-note border-t pt-4">Only on this device. Nothing here is sent anywhere.</p>
+      <p className="t-note border-t pt-4">{connected ? 'Kept on this device and in your own Google Drive, in a folder only Daybook can open.' : 'Only on this device. Nothing here is sent anywhere.'}</p>
     </div>
   );
 }

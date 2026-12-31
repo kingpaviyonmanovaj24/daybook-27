@@ -11,7 +11,6 @@ import { CaptureDialog } from '../features/capture/CaptureDialog';
 import { openCapture, useCapture } from '../features/capture/capture';
 import { Cheers } from '../features/cheer/Cheers';
 import { NotificationCenter } from '../features/reminders/Center';
-import { NewPassword } from '../features/settings/Devices';
 import { SearchDialog } from '../features/search/SearchDialog';
 import { openSearch } from '../features/search/search';
 import { JourneySheet } from '../features/journey/JourneySheet';
@@ -86,7 +85,6 @@ export function Shell() {
       ) : (
         <Welcome />
       )}
-      <NewPassword />
       <AskHost />
       <Toasts />
     </TooltipProvider>

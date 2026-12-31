@@ -85,7 +85,7 @@ function Item({ toast: t }: { toast: Toast }) {
       {t.art}
       {Icon && <Icon size={18} strokeWidth={1.75} className={t.kind === 'problem' ? 'shrink-0 text-danger' : 'shrink-0 text-accent'} aria-hidden />}
       <span className="min-w-0 flex-1">
-        <span className={cn('block', (t.kind === 'cheer' || t.kind === 'ask') && 'font-serif text-[1.04rem] leading-snug')}>{t.text}</span>
+        <span className={cn('block', (t.kind === 'cheer' || t.kind === 'ask') && 'font-serif text-[1.04rem] leading-snug', t.kind === 'cheer' && 'text-[1.16rem]')}>{t.text}</span>
         {t.detail && <span className="t-note block">{t.detail}</span>}
       </span>
       {t.action && (

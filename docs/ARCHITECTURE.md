@@ -33,7 +33,7 @@ Finishing a task therefore moves the ring on *Today*, the climber, the calendar 
 | `scene/` | The landscape, the sky, the climber | `logic`, `data`, `lib` |
 | `ui/` | Controls, panels, dialogs, charts. They take values and know no rules | `lib`, and `data` for photos and preferences |
 | `features/` | One folder for each page or tool | all of the above |
-| `sync/` | The account: signing in, merging, sending and fetching | `data`, `lib`, `logic` |
+| `sync/` | Google Drive: signing in, merging, sending and fetching | `data`, `lib`, `logic` |
 | `app/` | Shell, navigation, routes, welcome | all of the above |
 
 `logic/` contains no interface and is where most tests point.
@@ -63,51 +63,59 @@ Chart colours are chosen to stay apart for colour-blind readers and belong to a 
 - Changes appear at once and are saved in the same moment. If the browser refuses, they stay queued, the top bar says so and offers to try again, and leaving the page asks first.
 - Photos are made smaller before they are kept, and photos nothing refers to any more are swept away later.
 - A backup is checked record by record before anything in the diary is touched, then replaces it in one transaction.
-- `data/schema.ts` defines all 32 tables with Zod. Types, backup checks and the SQL below all come from it.
+- `data/schema.ts` defines all 32 tables with Zod. Types, backup checks and the checks on files from Google Drive all come from it.
 
 | Suggested in the brief | Here |
 | --- | --- |
-| `users` | The signed-in user in Supabase Auth. The profile is in `user_settings` |
+| `users` | The signed-in Google account. The profile is in `user_settings` |
 | `daily_activity_summaries` | `daily_reports`, for finished days. A day's figures are still worked out by `logic/diary.ts`, so they cannot contradict the records |
 | Everything else | A table of the same name |
 | Added | `task_occurrences`, `reminder_log`, `day_notes`, `memories`, `interview_questions`, `mock_interviews`, `monthly_reviews` |
 
-To add a field: put it in `schema.ts`, give old records a default (settings do this in `withDefaults`), and run `npm run schema`. To add a table, also list it in `STORES` and raise `VERSION` in `indexeddb.ts`.
+To add a field: put it in `schema.ts`, give old records a default (settings do this in `withDefaults`), and raise `READER` in `sync/engine.ts` so that files already read are read again. To add a table, also list it in `STORES` and raise `VERSION` in `indexeddb.ts`.
 
 ## Without a connection
 
 The build writes a service worker (`src/offline/sw.js`) that keeps the app's own files. Pages are fetched fresh when possible and taken from the kept copy otherwise. The diary never passes through it.
 
-## Accounts and syncing
+## Google Drive and syncing
 
-How to set it up is in [SYNC.md](SYNC.md). Without the two values in `.env.local` nothing of it is loaded.
+How to set it up is in [GOOGLE-DRIVE.md](GOOGLE-DRIVE.md). Unless someone signs in, nothing of it is loaded.
 
 ```
- this device                                              the account (Supabase)
+ this device                                        the person's Google Drive, hidden app folder
 
- data/store.ts  ->  data/indexeddb.ts                     one table per kind of record
-                      records + outbox, one transaction   removed_records   names of deleted records
-                         |          ^                     sync_marks        when each table last changed
-                         v          |                          |
-                    sync/engine.ts: fetch news, merge, send  <-+  Realtime listens to sync_marks only
+ data/store.ts -> data/indexeddb.ts                 tasks.2027-03.<device>.json     one per table, month and device
+                    records + outbox + lineage      habits.all.<device>.json        small tables are not split
+                       |          ^                 photo.<id>                      the picture itself
+                       v          |                 erased.json                     left by "Erase everything"
+                  sync/engine.ts: list, fetch, merge, send
+                       |
+                  sync/drive.ts -> Drive API          sync/session.ts -> api/auth.js -> Google sign-in
 ```
 
 - **The browser's database stays the diary.** Screens never wait for the network. `Ledger` in `data/adapter.ts` is what syncing adds to it.
-- **The outbox** lists each changed record with the version the account last knew (`base`). It is written in the same transaction as the change, so closing the tab, a crash or a week offline loses nothing. An entry leaves only when the account confirms it, and stays if the record changed again meanwhile.
-- **A round** always fetches before it sends. News that meets a waiting change goes through `sync/merge.ts`, a pure function that compares both versions with `base`. Either device merging gives the same result.
-- **The account defends itself**: a trigger refuses a version older than the one it has, or older than a deletion. A refused record is fetched, merged and sent again.
-- **No duplicates**, because records keep their ids everywhere, and records that exist once a day or once a month are named after it (`mood:2027-03-14`, `report:2027-03-14`, `month:2027-03`).
-- **With several tabs** only the leading one syncs (`lib/leader.ts`).
-- Settings that belong to one device are listed in `sync/rows.ts`.
-
-After changing `schema.ts`, run `npm run schema`. The file creates a new database; an existing project needs the matching `alter table` by hand.
+- **No two devices write the same file.** Drive has no way to refuse a write that would undo somebody else's, so each device writes its own files and reads everybody's. The diary is what all of them say together.
+- **The outbox** lists each changed record with the version before the change (`base`). It is written in the same transaction as the change, so closing the tab, a crash or a week offline loses nothing. An entry leaves only when Drive has answered with the right SHA-256 checksum, and stays if the record changed again meanwhile.
+- **Later or rival?** Each version carries, for every device, the moment of that device's latest version it contains (`Versions`). One that contains another replaces it. Two that do not contain each other go through `sync/merge.ts`, a pure function; whichever device merges, the result is the same.
+- **A round** lists files changed since the last one, fetches those whose checksum differs, merges, then sends. A change usually costs two or three requests.
+- **No duplicates**, because records keep their ids everywhere, records that exist once a day are named after it (`mood:2027-03-14`), and the id of a new file is agreed with Google before it is sent.
+- **The first move** adds what is here to what is there, then reads every file back and compares it (`check`). Local records are never removed by it, not even if the account had once deleted them.
+- **One diary for each account.** `sync/shelf.ts` gives every account a database of its own, and `Drive` refuses to use a token of any other account.
+- **Tokens:** the refresh token is encrypted in an HttpOnly cookie that only `api/auth` receives; the access token is a variable. `vite.config.ts` runs the same function in development and preview.
+- **With several tabs** only the leading one syncs (`lib/leader.ts`) and tells the others how it stands.
+- Settings that belong to one device are listed in `sync/files.ts`.
 
 ## What writes itself
 
-- `features/review/keeper.ts` runs when the diary opens and when midnight passes while it is open. For every finished day without a report, and every finished month without a review, `logic/report.ts` and `logic/month.ts` write one. The date is the id, so running it again changes nothing. With an account it first waits for the other devices' news.
+- `features/review/keeper.ts` runs when the diary opens and when midnight passes while it is open. For every finished day without a report, and every finished month without a review, `logic/report.ts` and `logic/month.ts` write one. The date is the id, so running it again changes nothing. When signed in it first waits for the other devices' news.
 - **A daily report** keeps the tasks as they stood and the water target of that day. Everything else is read from the records, so a correction shows at once.
 - **A monthly review** is kept as it was written. If records of that month change later, the page says so and offers to take them in.
 - Null in a review means nothing was recorded. It is shown as a dash, never as zero.
+
+## Reminders by email
+
+`mail/script.ts` is a Google Apps Script that a person puts into their own account. `mail/mailer.ts` hands it the reminders of the next three weeks, the same ones `logic/reminders.ts` rings in the app, whenever they change and once a day. The script wakes every five minutes, sends what is due in one email, and remembers what it sent. A random key in the script and in the settings is what lets Daybook in. The key is left out of backups. `tests/mail.test.ts` runs the real script against stand-ins for Google's services and their limits.
 
 ## Task states
 

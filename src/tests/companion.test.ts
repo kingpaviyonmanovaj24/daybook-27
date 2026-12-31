@@ -3,7 +3,8 @@ import { add, blankDiary, diaryOn, habit, mark, setToday, task } from './helpers
 import { CHEERS, wordsFor } from '../data/cheers';
 import { data, saveSettings, settings } from '../data/store';
 import { onCheer, type Cheer } from '../lib/cheer';
-import { addWater, moveTask, moveTasks, setTaskDone, setTaskSkipped } from '../logic/actions';
+import { apart } from '../features/cheer/Emoji';
+import { addWater, moveTask, moveTasks, setTaskDone, setTaskSkipped, setWaterTarget } from '../logic/actions';
 import { findTask } from '../logic/diary';
 import { dayJourney } from '../logic/journey';
 import { differs, monthStats, refreshMonth, statsOf, writeMonthReviews } from '../logic/month';
@@ -41,7 +42,7 @@ describe('celebrations', () => {
     }
     expect(seen).toEqual([0, 25, 50, 75, 100]);
   });
-  it('mark the water target once a day, when it is crossed', () => {
+  it('mark each water goal once a day, when it is reached', () => {
     const drink = (n: number) => {
       addWater(n, '2027-01-10');
       return Math.round((diaryOn('2027-01-10').day('2027-01-10').water / settings().waterTarget!) * 100);
@@ -51,9 +52,33 @@ describe('celebrations', () => {
     expect(drink(500)).toBe(100);
     expect(heard.map((c) => c.kind)).toEqual(['water']);
     drink(250);
-    saveSettings({ waterTarget: 3000 });
+    expect(heard).toHaveLength(1);
+    // a higher goal is a new goal
+    setWaterTarget(3500);
     drink(500);
     expect(heard).toHaveLength(1);
+    drink(500);
+    expect(heard).toHaveLength(2);
+    drink(500);
+    // a lower one was already behind us
+    setWaterTarget(2000);
+    setWaterTarget(3500);
+    drink(250);
+    expect(heard).toHaveLength(2);
+  });
+  it('also mark it when a new target makes today\u2019s water enough', () => {
+    addWater(1500, '2027-01-10');
+    addWater(5000, '2027-01-09'); // another day says nothing about today
+    expect(heard).toHaveLength(0);
+    setWaterTarget(2000);
+    expect(heard).toHaveLength(0);
+    setWaterTarget(1500);
+    setWaterTarget(1000);
+    expect(heard.map((c) => c.kind)).toEqual(['water']);
+  });
+  it('carry an emoji in every line', () => {
+    for (const lines of Object.values(CHEERS)) for (const l of lines) expect(apart(l).emoji, l).not.toBe('');
+    expect(apart('One more step towards the summit! \u{1F3D4}\uFE0F')).toEqual({ words: 'One more step towards the summit!', emoji: '\u{1F3D4}\uFE0F' });
   });
   it('recalculate against a new target and keep every glass', () => {
     for (const n of [500, 1000]) addWater(n, '2027-01-10');

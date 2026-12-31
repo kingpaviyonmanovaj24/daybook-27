@@ -1,7 +1,8 @@
 import { Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { ml } from './forms';
-import { saveSettings, useSettings } from '../../data/store';
+import { setWaterTarget } from '../../logic/actions';
+import { useSettings } from '../../data/store';
 import { Button } from '../../ui/button';
 import { cn } from '../../ui/cn';
 import { Chip, NumberInput } from '../../ui/forms';
@@ -18,7 +19,7 @@ export function WaterTargetForm({ onSaved, className }: { onSaved?: () => void; 
   const [draft, setDraft] = useState<number | null>(saved);
   const wrong = draft !== null && (draft < LEAST || draft > MOST);
   const keep = (target: number | null) => {
-    saveSettings({ waterTarget: target });
+    setWaterTarget(target);
     setDraft(target);
     toast(target ? `Your daily target is now ${ml(target)}` : 'No daily target', { kind: 'done', slot: 'water-target', detail: 'What you have logged stays as it is.' });
     onSaved?.();

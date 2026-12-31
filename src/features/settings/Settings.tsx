@@ -11,6 +11,7 @@ import { Avatar } from '../../app/Sidebar';
 import { refreshLength } from '../focus/timer';
 import { WaterTargetForm } from '../health/WaterTarget';
 import { WellnessEditor } from '../health/Wellness';
+import { MailRow } from '../reminders/MailRow';
 import { NotifyRow } from '../reminders/NotifyRow';
 import { Nudge, TaskNudges, WaterNudge } from '../reminders/nudges';
 import { ScoreEditor } from '../year/ScoreEditor';
@@ -35,8 +36,8 @@ const PARTS = [
   { id: 'habits', label: 'Habits and focus' },
   { id: 'journal', label: 'Journal and privacy' },
   { id: 'score', label: 'Activity score' },
-  { id: 'devices', label: 'Your devices' },
-  { id: 'diary', label: 'Your diary' },
+  { id: 'devices', label: 'Google Drive' },
+  { id: 'diary', label: 'Storage' },
 ] as const;
 
 export default function Settings() {
@@ -209,6 +210,7 @@ function Reminders() {
   return (
     <Panel id="reminders" i={4} title="Reminders" note="Dates and habits carry their own reminders. These are for tasks and the rhythm of the day.">
       <NotifyRow className="border-b pb-3.5" />
+      <MailRow className="border-b py-3.5" />
       <Row label="Sounds" about="A soft bell when a reminder is due or a focus session ends." className="!pt-3.5">
         <Button
           size="sm"
@@ -335,7 +337,10 @@ function About() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="font-serif italic">Every day is a small step towards the person I want to become.</p>
-          <p className="t-note mt-0.5">DAYBOOK 2027, version 1.2</p>
+          <p className="t-note mt-0.5">DAYBOOK 2027, version 1.6.1</p>
+          <p className="t-note mt-1">
+            <a href="./about.html" className="underline underline-offset-4">About Daybook</a> <span aria-hidden>·</span> <a href="./privacy.html" className="underline underline-offset-4">Privacy policy</a>
+          </p>
         </div>
         <Button size="sm" icon={Keyboard} onClick={openShortcuts} className="max-lg:hidden">
           Keyboard shortcuts
@@ -344,10 +349,11 @@ function About() {
       <div className="mt-2">
         <Fold summary="What Daybook does with your data">
           <div className="t-label max-w-prose space-y-2 py-2 leading-relaxed">
-            <p>Everything is stored in this browser’s own database, and it is read from there. The app has no analytics. Without an account it asks nothing of the internet once it has loaded.</p>
-            <p>If you sign in under “Your devices”, a copy is kept in your account so that your other devices can follow. Only your account can read it. The journal’s passphrase stays on this device.</p>
+            <p>Everything is stored in this browser’s own database, and it is read from there. The app has no analytics. Without a Google account it asks nothing of the internet once it has loaded.</p>
+            <p>If you turn on reminders in your Gmail, the titles and times of the coming three weeks’ reminders go to the script in your own Google account, and nowhere else.</p>
+            <p>If you sign in with Google, a copy is kept in your own Google Drive, in a hidden folder that only Daybook can open, so that your other devices can follow. It travels straight between this browser and Google. The journal’s passphrase stays on this device.</p>
             <p>Private windows forget the diary when they close. Another browser or another person’s profile on this device has its own, separate diary.</p>
-            <p>Without an account, a backup saved here and restored there moves the diary to another device.</p>
+            <p>Without signing in, a backup saved here and restored there moves the diary to another device.</p>
           </div>
         </Fold>
       </div>

@@ -5,7 +5,7 @@
 import { create } from 'zustand';
 import { instant } from '../lib/clock';
 import { same } from '../lib/same';
-import type { DataAdapter, Ledger, News, Snapshot, Write } from './adapter';
+import type { DataAdapter, Ledger, Merge, News, Snapshot, Write } from './adapter';
 import { STORES } from './indexeddb';
 import { defaultSettings, SETTINGS_ID, syllabusTopics } from './defaults';
 import type { Row, Settings, TableName } from './types';
@@ -96,7 +96,7 @@ export const onStir = (fn: () => void) => {
   return () => void stirred.delete(fn);
 };
 /** Shows news from the account. Anything someone changed here in the same instant stays and is merged next time. */
-export async function takeIn(news: News, merge: Parameters<Ledger['receive']>[1]): Promise<Write[]> {
+export async function takeIn(news: News, merge: Merge): Promise<Write[]> {
   if (!adapter?.ledger) return [];
   await settled();
   const seen = data();
@@ -182,6 +182,8 @@ export async function fileUrl(id: string): Promise<string | null> {
   urls.set(id, url);
   return url;
 }
+/** Other tabs with this diary start again, for instance because someone signed out. */
+export const closeOthers = () => channel?.postMessage('reload');
 export const readFile = (id: string) => adapter?.getFile(id) ?? Promise.resolve(undefined);
 export async function discardFiles(ids: string[]) {
   if (!ids.length) return;

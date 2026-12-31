@@ -6,7 +6,7 @@ import { still as calm } from '../../scene/look';
 const DROPS: [x: number, y: number, s: number, delay: number][] = [[14, 12, 1, 0.1], [30, 2, 0.7, 0.45], [48, 8, 1.15, 0.2], [66, 0, 0.8, 0.6], [84, 10, 1, 0.3], [40, -4, 0.6, 0.85], [74, 6, 0.6, 1]];
 
 /** A glass that really holds the amount logged. The surface moves only while the level is changing. */
-export function WaterGlass({ ml, target, size = 160 }: { ml: number; target: number | null; size?: number }) {
+export function WaterGlass({ ml, target, size = 160, party: now }: { ml: number; target: number | null; size?: number; /** Celebrates as soon as it appears. */ party?: boolean }) {
   const id = useId();
   const level = target ? Math.min(1, ml / target) : Math.min(0.9, ml / 3000);
   const front = useRef<SVGPathElement>(null);
@@ -43,7 +43,7 @@ export function WaterGlass({ ml, target, size = 160 }: { ml: number; target: num
   }, [level]);
   const pct = Math.round(level * 100);
   // rings on the water and a few drops above it, on the day's one crossing of the target
-  const [party, setParty] = useState(0);
+  const [party, setParty] = useState(now && !calm() ? 1 : 0);
   useEffect(() => {
     if (!target) return;
     let end = 0;

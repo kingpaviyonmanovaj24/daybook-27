@@ -42,6 +42,7 @@ export const defaultSettings = (): Omit<Settings, 'createdAt' | 'updatedAt'> => 
   journalStart: 'free',
   journalLines: true,
   hidePreviews: false,
+  mail: null,
   journalLock: null,
   wellness: [
     { id: 'water', label: 'Drink water' },

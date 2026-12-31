@@ -1,13 +1,16 @@
 import { Archive, ArchiveRestore, FileSpreadsheet, FileText, ShieldCheck, Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { Row } from './parts';
 import { sinceBackup } from './since';
+import { syncWords, useLastSync } from './Devices';
+import { eraseAccount } from '../../sync/account';
 import { useLocked } from '../journal/lock';
 import { Unlock } from '../journal/LockScreen';
 import { useSync } from '../../sync/state';
 import type { Found } from '../../data/backup';
-import { data, rows, useRows, useSettings } from '../../data/store';
+import { stopMail } from '../../mail/mailer';
+import { data, settings, rows, useRows, useSettings } from '../../data/store';
 import type { TableName } from '../../data/types';
 import { readDiary } from '../../logic/diary';
 import { Button } from '../../ui/button';
@@ -36,10 +39,14 @@ export async function saveBackup(): Promise<boolean> {
     return false;
   }
 }
-/** Where the diary lives, and how to carry it somewhere else. */
+const Small = ({ children }: { children: ReactNode }) => <span className="font-sans text-[1rem] tracking-normal">{children}</span>;
+/** Where the diary lives, how much room it takes, and how to carry it somewhere else. */
 export function Keep({ i }: { i: number }) {
   const locked = useLocked();
-  const account = useSync((s) => s.status !== 'off');
+  const sync = useSync();
+  const account = sync.status !== 'off';
+  const last = useLastSync();
+  const [used, setUsed] = useState<number | null>(null);
   const { lastBackup } = useSettings();
   const go = useNavigate();
   const media = useRows('journal_media');
@@ -50,6 +57,7 @@ export function Keep({ i }: { i: number }) {
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     void navigator.storage?.persisted?.().then(setSafe);
+    void navigator.storage?.estimate?.().then((e) => setUsed(e.usage ?? null));
   }, []);
   const work = async (name: string, job: () => Promise<unknown>) => {
     setBusy(name);
@@ -77,19 +85,23 @@ export function Keep({ i }: { i: number }) {
       toast('Export saved', { kind: 'done', detail: `${name}, ${size(file.size)}. Look in your downloads.` });
     });
   return (
-    <Panel id="diary" i={i} title="Your diary" note={account ? 'It lives in this browser, with a copy in your account for your other devices.' : 'It lives in this browser, on this device. Nothing you write is sent anywhere.'}>
+    <Panel id="diary" i={i} title="Storage" note={account ? 'Your diary lives in this browser and in your own Google Drive.' : 'Your diary lives in this browser, on this device. Nothing you write is sent anywhere.'}>
       <Facts cols="grid-cols-2 sm:grid-cols-3">
         <Fact label="Records" value={written().toLocaleString('en-US')} detail="kept so far" />
-        <Fact label="Photos" value={media.length} detail={media.length ? size(media.reduce((n, m) => n + m.size, 0)) : 'none yet'} />
-        <Fact label="Last backup" value={<span className="font-sans text-[1rem] tracking-normal">{lastBackup ? new Date(lastBackup).toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) : 'Never'}</span>} detail={lastBackup ? sinceBackup(lastBackup).replace('The last backup was made ', '').replace('.', '') : 'one a month is a good habit'} />
+        <Fact label="Photos and attachments" value={media.length} detail={media.length ? size(media.reduce((n, m) => n + m.size, 0)) : 'none yet'} />
+        <Fact label="Last backup" value={<Small>{lastBackup ? new Date(lastBackup).toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) : 'Never'}</Small>} detail={lastBackup ? sinceBackup(lastBackup).replace('The last backup was made ', '').replace('.', '') : 'one a month is a good habit'} />
+        <Fact label="On this device" value={used === null ? <Small>Not known</Small> : size(used)} detail="as the browser counts it, with the app" />
+        {account && <Fact label="In Google Drive" value={sync.cloud ? size(sync.cloud.bytes) : <Small>Not known yet</Small>} detail={sync.cloud ? `${sync.cloud.photos} ${sync.cloud.photos === 1 ? 'photo' : 'photos'} and ${sync.cloud.files - sync.cloud.photos} data files` : 'counted at the next sync'} />}
+        {account && <Fact label="Synchronization" value={<Small>{syncWords(sync).replace(/\.$/, '')}</Small>} detail={last?.replace('Last synchronized: ', '').replace(/\.$/, '') ?? 'not yet'} />}
       </Facts>
+      {account && <p className="t-note mt-3">This counts Daybook’s own files, which share your Google storage with Gmail and Photos. Daybook has no permission to see how full that is.</p>}
       {safe !== null && (
         <p className="t-label mt-5 flex gap-3 leading-relaxed">
           <ShieldCheck size={17} strokeWidth={1.7} className="mt-0.5 shrink-0 text-accent" aria-hidden />
           <span>
             {safe
               ? 'The browser has agreed to keep the diary even when the device runs low on space. Clearing this site\u2019s data would still remove it.'
-              : 'The browser may clear stored sites when the device runs very low on space, and clearing this site\u2019s data removes the diary. A backup protects you from both.'}
+              : (account ? 'The browser may clear stored sites when the device runs very low on space. What has reached Google Drive comes back when you sign in again.' : 'The browser may clear stored sites when the device runs very low on space, and clearing this site\u2019s data removes the diary. A backup protects you from both.')}
           </span>
         </p>
       )}
@@ -121,7 +133,7 @@ export function Keep({ i }: { i: number }) {
                 Records
               </Button>
             </Row>
-            <Row label="Erase everything" about={account ? 'Removes the whole diary from this device, your account and your other devices. To clear only this device, sign out first.' : 'Removes the whole diary from this browser and starts again at the first page.'}>
+            <Row label="Erase everything" about={account ? 'Removes the whole diary from this device, your Google Drive and your other devices. To clear only this device, sign out and remove the copy here.' : 'Removes the whole diary from this browser and starts again at the first page.'}>
               <Button variant="danger" icon={Trash2} disabled={!!busy} onClick={() => setErasing(true)}>
                 Erase
               </Button>
@@ -215,8 +227,20 @@ function Erase({ onClose }: { onClose: () => void }) {
   const sure = word.trim().toLowerCase() === 'erase';
   const erase = async () => {
     setBusy(true);
+    // the mail script must not go on reminding of a diary that is gone
+    let after: (() => Promise<void>) | null;
+    try {
+      // the account first: if Google cannot be reached, nothing is erased anywhere
+      after = await eraseAccount();
+    } catch (e) {
+      setBusy(false);
+      toast('Nothing on this device was erased', { kind: 'problem', detail: `${e instanceof Error ? e.message : 'Google Drive could not be reached.'} Try again when you are connected.`, life: 9000 });
+      return;
+    }
+    if (settings().mail) await stopMail();
     const { eraseDiary } = await backup();
     await eraseDiary();
+    await after?.();
     // practice marks and small choices kept beside the diary go with it
     for (const key of Object.keys(localStorage)) if (key.startsWith('daybook:')) localStorage.removeItem(key);
     location.hash = '#/today';
@@ -241,7 +265,7 @@ function Erase({ onClose }: { onClose: () => void }) {
       }
     >
       <p className="leading-relaxed">
-        {written().toLocaleString('en-US')} records and {rows<'journal_media'>(data().journal_media).length} photos will be removed from {account ? 'every device that uses your account' : 'this browser'}. This cannot be undone, and only a backup can bring them back.
+        {written().toLocaleString('en-US')} records and {rows<'journal_media'>(data().journal_media).length} photos will be removed from {account ? 'your Google Drive and every device that uses it' : 'this browser'}. This cannot be undone, and only a backup can bring them back.
       </p>
       <div className="mt-4">
         <Button size="sm" icon={Archive} onClick={() => void saveBackup()}>

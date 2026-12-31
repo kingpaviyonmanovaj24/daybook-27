@@ -25,19 +25,19 @@ After changing or updating the code, run `npm start` once more so the browser pi
 
 ## Where the diary lives
 
-Everything you write is kept in this browser's own database, on this device, under the address `http://localhost:2027`. There is no analytics, and nothing is sent anywhere unless you connect an account.
+Everything you write is kept in this browser's own database, on this device, under the address `http://localhost:2027`. There is no analytics, and nothing is sent anywhere unless you sign in with Google, and then only to your own Google Drive.
 
-- **To use it on your laptop and your phone,** connect an account: [docs/SYNC.md](docs/SYNC.md). It takes a free Supabase project, a web address and about twenty minutes, once.
-- **Without an account, another browser or device starts empty.** Move with a backup: *Settings, Your diary, Save a backup*, then *Restore a backup* on the other side.
+- **To use it on your laptop and your phone,** keep it in your own Google Drive: [docs/GOOGLE-DRIVE.md](docs/GOOGLE-DRIVE.md). It takes a free Google key, a web address and about half an hour, once.
+- **Without signing in, another browser or device starts empty.** Move with a backup: *Settings, Storage, Save a backup*, then *Restore a backup* on the other side.
 - **Clearing the browser's site data erases the diary.** Save a backup now and then. It is one zip file with every record and photo.
 - **Backups are not encrypted.** Keep the file somewhere safe.
 - **The journal lock is a curtain, not a safe.** It stops someone who picks up the device. It does not encrypt the pages. A forgotten passphrase can be removed after a 24 hour wait.
 
-*Settings, Your diary* also exports the journal as readable pages (Markdown) and every record as spreadsheets (CSV).
+*Settings, Storage* also exports the journal as readable pages (Markdown) and every record as spreadsheets (CSV).
 
 ## Good to know
 
-- **Reminders** ring, and use the browser's notifications if you allow them, while Daybook is open in a tab or as an app. They cannot reach you when it is closed. Whatever came due meanwhile is waiting when you return.
+- **Reminders** ring, and use the browser's notifications if you allow them, while Daybook is open in a tab or as an app. To get them on your phone with Daybook closed, turn on *Settings, Reminders, Reminders in your Gmail*: a small script in your own Google account emails them to you. Whatever came due meanwhile is also waiting when you return.
 - **Days and months review themselves.** When a day is over its report is written from your records, and the next morning Daybook offers to bring along what was left. When a month is over, so is its review. All of them are under *Review, History*.
 - **The year is 2027.** Before January 1 you can look around and try things; practice records can be cleared with one button when the year begins.
 - **Every number is counted from your records.** An empty day is shown as empty, never as a bad one. How the activity score works is written out, and can be changed, on the *Year in Color* page.
@@ -54,10 +54,9 @@ Everything you write is kept in this browser's own database, on this device, und
 | `npm test` | Tests of dates, recurrence, scoring, streaks, storage, backups and more |
 | `npm run lint` | Lint |
 | `npm run contrast` | Measures every text colour against every surface, in all six lights |
-| `npm run schema` | Rewrites `supabase/schema.sql` from the record definitions |
 | `npm run scenery`, `npm run icons` | Redraw the landscapes and the icons |
 
-Tests for syncing run against a stand-in database in memory, never a real account.
+Tests for signing in and syncing run against stand-ins for Google, never a real account.
 
 Two address options exist in development only, so that you can experiment without touching your diary:
 
@@ -71,13 +70,13 @@ src/
   features/   one folder for each page or tool
   logic/      every rule and number, without any interface
   data/       record definitions, the store, storage, backup
-  sync/       the account: signing in, merging, sending and fetching
+  sync/       Google Drive: signing in, merging, sending and fetching
   lib/        dates, recurrence, clock, notifications
   ui/         shared controls, panels, dialogs and charts
   styles/     the six lights, glass, paper and scenery
   tests/
-supabase/     database definition for the account service
-docs/         how it fits together, and how to sync between devices
+api/          the one server function: signing in with Google
+docs/         how it fits together, and how to use Google Drive
 ```
 
 How it is built is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

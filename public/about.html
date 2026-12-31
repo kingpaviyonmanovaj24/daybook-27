@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Daybook: a private diary and planner for 2027</title>
+    <meta name="description" content="Daybook is a private diary, planner and habit tracker for 2027, kept in your own browser and your own Google Drive." />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <style>
+      :root { --ink: #1b2a36; --ink-2: #384a58; --line: rgb(27 42 54 / 0.14); --paper: #fbfaf5; --accent: #1f5582; --sky: #cfe2ef; }
+      @media (prefers-color-scheme: dark) { :root { --ink: #f1ece1; --ink-2: #cacdd4; --line: rgb(241 236 225 / 0.16); --paper: #121d36; --accent: #9cc4ea; --sky: #16274b; } }
+      * { box-sizing: border-box; }
+      html { background: var(--paper); color: var(--ink); -webkit-text-size-adjust: 100%; }
+      body { margin: 0; font: 1.0625rem/1.65 system-ui, 'Segoe UI', sans-serif; }
+      h1, h2 { font-family: Georgia, 'Times New Roman', serif; font-weight: 500; line-height: 1.2; text-wrap: balance; }
+      h1 { margin: 0; font-size: clamp(2.2rem, 1.5rem + 3vw, 3.4rem); letter-spacing: -0.02em; }
+      h2 { margin: 2.75rem 0 0.6rem; font-size: 1.5rem; }
+      p, ul { margin: 0 0 1rem; }
+      ul { padding-left: 1.2rem; }
+      li { margin-bottom: 0.45rem; }
+      a { color: var(--accent); text-underline-offset: 3px; }
+      a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+      .wrap { max-width: 44rem; margin: 0 auto; padding: 0 1.25rem; }
+      .top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.1rem 0; }
+      .top a { color: inherit; text-decoration: none; }
+      .name { display: flex; align-items: center; gap: 0.7rem; font: 600 1.1rem Georgia, serif; }
+      .name img { display: block; border-radius: 8px; }
+      footer { margin-top: 3.5rem; padding: 1.4rem 0 2.5rem; border-top: 1px solid var(--line); color: var(--ink-2); font-size: 0.95rem; }
+      footer a { margin-right: 1.25rem; }
+      /* the picture has a clear sky, so the light behind it is the same by day and night. The words stand in that sky */
+      .hero { --w: max(100vw, 46rem); background: url('./about.webp') center calc(100% + 0.12 * var(--w)) / var(--w) auto no-repeat, linear-gradient(#a8cbe8, #dcebf3 45%, #f1ecdc 70%); color: #1b2a36; padding-bottom: calc(0.37 * var(--w)); overflow: hidden; }
+      .hero p { max-width: 34rem; margin: 1rem 0 1.6rem; font-size: 1.15rem; color: #2c3e4c; }
+      .hero h1 { padding-top: clamp(1.5rem, 5vw, 3.5rem); }
+      .open { display: inline-block; padding: 0.75rem 1.3rem; border-radius: 12px; background: #1f5582; color: #fff; font-weight: 600; text-decoration: none; }
+      .open:hover { background: #18466c; }
+      .open:focus-visible { outline-color: #1b2a36; }
+      dl { margin: 0; }
+      dt { font-weight: 600; margin-top: 1rem; }
+      dd { margin: 0.1rem 0 0; color: var(--ink-2); }
+    </style>
+  </head>
+  <body>
+    <header class="hero">
+      <div class="wrap">
+        <div class="top">
+          <a class="name" href="./about.html"><img src="./icon.svg" width="32" height="32" alt="" /> Daybook</a>
+          <a href="./privacy.html">Privacy policy</a>
+        </div>
+        <h1>Daybook</h1>
+        <p>A private diary and planner for the year 2027. Plan your days, write your journal and look back on how the year went, on your laptop and your phone.</p>
+        <a class="open" href="./">Open Daybook</a>
+      </div>
+    </header>
+    <main class="wrap">
+      <h2>What you can do with it</h2>
+      <dl>
+        <dt>Plan</dt>
+        <dd>Tasks, reminders, a calendar, and goals broken into milestones.</dd>
+        <dt>Write</dt>
+        <dd>A journal with photos, a memory vault and a vision board.</dd>
+        <dt>Keep going</dt>
+        <dd>Habits, water, sleep, exercise and mood, a focus timer, and a center for placement preparation.</dd>
+        <dt>Look back</dt>
+        <dd>Daily, weekly and monthly reviews, and the whole year in color.</dd>
+      </dl>
+
+      <h2>Why it asks for your Google account</h2>
+      <p>You can use Daybook without signing in. Your diary then stays in the one browser you write it in.</p>
+      <p>If you sign in with Google, Daybook uses your account for two things:</p>
+      <ul>
+        <li><strong>Your name and email address,</strong> to show which account is signed in and to open the right diary.</li>
+        <li><strong>One hidden folder in your own Google Drive,</strong> to save your diary and photos there, so that your other devices show the same diary.</li>
+      </ul>
+      <p>Daybook cannot see, change or delete any other file in your Google Drive.</p>
+
+      <h2>Who can read your diary</h2>
+      <p>It is kept in your browser and in your own Google Drive, not on a server that belongs to Daybook. The people who make Daybook receive no copy of it. There are no advertisements and no analytics. The <a href="./privacy.html">privacy policy</a> explains this in full, and how to delete everything.</p>
+
+      <footer>
+        <a href="./">Open Daybook</a>
+        <a href="./privacy.html">Privacy policy</a>
+      </footer>
+    </main>
+  </body>
+</html>

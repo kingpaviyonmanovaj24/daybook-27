@@ -41,6 +41,10 @@ self.addEventListener('fetch', (e) => {
   // a page asking whether it is still the newest one wants to hear it from the server
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin || new URL(request.url).searchParams.has('fresh')) return;
   if (request.mode === 'navigate') {
+    // the pages about Daybook are ordinary pages: they must neither replace the app's own page nor be answered with it
+    const { pathname } = new URL(request.url);
+    const home = new URL('./', self.location.href).pathname;
+    if (pathname !== home && pathname !== `${home}index.html`) return;
     // the newest page when it can be had, the kept one otherwise
     e.respondWith(
       (async () => {

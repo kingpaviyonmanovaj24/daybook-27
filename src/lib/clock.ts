@@ -32,6 +32,17 @@ if (import.meta.env?.DEV && typeof location !== 'undefined') {
 export const instant = () => new Date(Date.now() + shift);
 /** The day and time a recorded moment falls on, in the diary's own time zone. */
 export const local = (at: string | number | Date) => zoned(new Date(at), zone);
+/** The other way round: the moment at which the diary's clock shows this day and time. */
+export function momentOf(at: Stamp): number {
+  const wanted = Date.parse(`${at}:00Z`);
+  let guess = wanted;
+  // twice, because the first correction may cross a change between summer and winter time
+  for (let i = 0; i < 2; i++) {
+    const z = local(guess);
+    guess += wanted - Date.parse(`${z.key}T${z.time}:00Z`);
+  }
+  return guess;
+}
 
 function read(): Clock {
   const z = zoned(instant(), zone);

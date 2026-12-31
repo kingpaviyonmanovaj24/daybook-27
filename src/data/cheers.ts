@@ -3,12 +3,12 @@ import type { CheerKind } from '../lib/cheer';
 
 export const CHEERS: Record<CheerKind, readonly string[]> = {
   task: [
-    'You did it! 🎉', 'Another thing off your list!', 'You’re keeping your promises to yourself!', 'Progress looks good on you! ✨', 'Well done. Keep that momentum going!',
-    'Today’s effort is tomorrow’s achievement!', 'One more step towards the summit! 🏔️', 'Look at you making progress! ✨', 'You’re getting closer. Keep going! 💪',
-    'Small steps, big achievements! 🌱', 'Another little victory! 🎉', 'That one is behind you now.', 'Steady feet, clear path. 🥾', 'The view gets better from here.',
+    'You did it! 🎉', 'Another thing off your list! ✅', 'You’re keeping your promises to yourself! 🤝', 'Progress looks good on you! ✨', 'Well done. Keep that momentum going! 🚀',
+    'Today’s effort is tomorrow’s achievement! 🌟', 'One more step towards the summit! 🏔️', 'Look at you making progress! ✨', 'You’re getting closer. Keep going! 💪',
+    'Small steps, big achievements! 🌱', 'Another little victory! 🎉', 'That one is behind you now. 😌', 'Steady feet, clear path. 🥾', 'The view gets better from here. 🌄',
   ],
-  study: ['That’s knowledge you keep. 📚', 'A little sharper than yesterday! ✨', 'Future you says thank you.', 'One more thing you understand now! 🎉', 'Preparation, one session at a time. 💪'],
-  habit: ['Consistency is becoming your strength! 🌱', 'You showed up again. 🌿', 'This is how it becomes who you are.', 'Quietly keeping your word! ✨', 'Small and steady. Lovely. 🌱', 'Another day, another root. 🌳'],
+  study: ['That’s knowledge you keep. 📚', 'A little sharper than yesterday! ✨', 'Future you says thank you. 🙌', 'One more thing you understand now! 🎉', 'Preparation, one session at a time. 💪'],
+  habit: ['Consistency is becoming your strength! 🌱', 'You showed up again. 🌿', 'This is how it becomes who you are. 💚', 'Quietly keeping your word! ✨', 'Small and steady. Lovely. 🌱', 'Another day, another root. 🌳'],
   focus: ['Deep work done. Well deserved! 🧠', 'That was real attention. ✨', 'Focused, finished, and a little prouder. 🎉', 'Time well spent. Now breathe. 🌿'],
   water: ['Hydration goal completed! 💧', 'You’re taking care of yourself. Amazing work! 🌊', 'One healthy habit, one beautiful achievement! 💙', 'Hydration champion! 💧'],
   day: ['You reached today’s summit! 🏔️', 'Everything you planned is done. Enjoy the view! ✨', 'The whole day, climbed. 🌄'],
@@ -22,6 +22,9 @@ export const DAY_ENDS = {
   some: ['You showed up for yourself today. That’s what matters. See you tomorrow! 🌙', 'Some done, some for another day. That is how a year is made. 🌙', 'Every step counted. Sleep well. 🌙'],
   low: ['It’s okay. Tomorrow is another opportunity. 🌙', 'Quiet days belong to the year too. Rest well. 🌙', 'Be gentle with yourself tonight. The path will still be there. 🌙'],
 } as const;
+
+/** A few words with every glass, by how full the day is. */
+export const sipWords = (share: number) => (share >= 1 ? 'Topped up nicely! 💙' : share >= 0.75 ? 'Almost there! 🌊' : share >= 0.5 ? 'More than halfway! 💦' : share >= 0.25 ? 'Flowing nicely! 💧' : 'A good start! 💧');
 
 const bags = new Map<CheerKind, string[]>();
 /** Draws from a shuffled bag, so every line is heard before one comes back. */

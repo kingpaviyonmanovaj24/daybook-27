@@ -13,7 +13,7 @@ export class BackupError extends Error {}
 const EXTENSION: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif', 'image/gif': 'gif', 'image/svg+xml': 'svg' };
 const ABOUT = `DAYBOOK 2027, a backup of the whole diary.
 
-To bring it back: open Daybook, go to Settings, then "Your diary", and choose "Restore a backup".
+To bring it back: open Daybook, go to Settings, then "Storage", and choose "Restore a backup".
 diary.json holds every record. The photos folder holds every picture.
 
 This file is not encrypted. Anyone who can open it can read the journal, so keep it somewhere safe.
@@ -24,8 +24,8 @@ export async function makeBackup(): Promise<{ file: Blob; name: string }> {
   const now = data();
   const at = new Date();
   const tables = Object.fromEntries(TABLES.map((t) => [t, rows(now[t] as Record<string, Row<TableName>>)])) as Record<string, unknown[]>;
-  // the journal's lock belongs to this device, and a copy of it could be guessed at in peace
-  tables.user_settings = [{ ...settings(), journalLock: null, lastBackup: at.toISOString() }];
+  // the journal's lock belongs to this device, and a copy of it could be guessed at in peace; the mail script's key is nobody else's business
+  tables.user_settings = [{ ...settings(), journalLock: null, mail: null, lastBackup: at.toISOString() }];
   const entries: Entry[] = [
     { name: 'README.txt', data: ABOUT },
     { name: 'diary.json', data: JSON.stringify({ app: APP, format: FORMAT, savedAt: at.toISOString(), tables }) },
@@ -100,8 +100,8 @@ export async function readBackup(file: Blob): Promise<Found> {
 }
 
 export async function restoreBackup(found: Found) {
-  const { journalLock } = settings();
-  const mine = found.snapshot.user_settings?.map((s) => ({ ...s, journalLock }));
+  const { journalLock, mail } = settings();
+  const mine = found.snapshot.user_settings?.map((s) => ({ ...s, journalLock, mail }));
   await replaceDiary({ ...found.snapshot, user_settings: mine }, found.files);
 }
 /** Back to the first page. Used for "Erase everything". */

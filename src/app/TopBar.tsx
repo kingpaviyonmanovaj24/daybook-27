@@ -9,8 +9,8 @@ import { openCenter } from '../features/reminders/Center';
 import { openCapture } from '../features/capture/capture';
 import { openSearch } from '../features/search/search';
 import type { Phase } from '../data/types';
-import { SYNC_ICON, syncWords } from '../features/settings/Devices';
-import { syncNow } from '../sync/account';
+import { SYNC_ICON, syncWords, useLastSync } from '../features/settings/Devices';
+import { signIn, syncNow } from '../sync/account';
 import { useSync } from '../sync/state';
 import { Menu, Tip } from '../ui/overlay';
 import { cn } from '../ui/cn';
@@ -125,14 +125,15 @@ function SaveNotice() {
 /** Whether the other devices know what this one knows. Only there once an account is connected. */
 function SyncNotice() {
   const s = useSync();
+  const last = useLastSync();
   if (s.status === 'off') return null;
   const Icon = SYNC_ICON[s.status];
-  const words = syncWords(s);
+  const words = `${syncWords(s)}${last ? ` ${last}` : ''}`;
   if (s.status === 'failed')
     return (
-      <Tip label={`${s.error ?? 'The account could not be reached.'} Your changes are safe on this device.`}>
-        <button type="button" onClick={() => void syncNow().catch(() => undefined)} className="flex h-9 items-center gap-2 rounded-[11px] bg-danger/14 px-3 text-[0.84rem] text-danger">
-          <Icon size={16} aria-hidden /> <span className="max-sm:sr-only">Sync failed.</span> Retry
+      <Tip label={`${s.error ?? 'Google Drive could not be reached.'} Your changes are safe on this device.`}>
+        <button type="button" onClick={() => (s.signedOut ? void signIn().catch(() => undefined) : void syncNow().catch(() => undefined))} className="flex h-9 items-center gap-2 rounded-[11px] bg-danger/14 px-3 text-[0.84rem] text-danger">
+          <Icon size={16} aria-hidden /> <span className="max-sm:sr-only">{s.signedOut ? 'Signed out of Google.' : 'Synchronization failed.'}</span> {s.signedOut ? 'Sign in' : 'Retry'}
         </button>
       </Tip>
     );
@@ -140,7 +141,7 @@ function SyncNotice() {
     <Tip label={words}>
       <Link to="/settings#devices" aria-label={words} className={BTN}>
         <Icon size={17} strokeWidth={1.7} className={cn(s.status === 'syncing' && 'animate-spin [animation-duration:1.6s]')} />
-        {s.status === 'offline' && s.waiting > 0 && <span className="absolute top-1 right-1 size-2 rounded-full bg-accent" />}
+        {s.waiting > 0 && <span className="absolute top-1 right-1 size-2 rounded-full bg-accent" />}
       </Link>
     </Tip>
   );

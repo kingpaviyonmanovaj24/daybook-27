@@ -6,7 +6,7 @@ import { defaultSettings } from '../data/defaults';
 import { blankTask } from '../logic/actions';
 import type { JournalEntry, Row, Settings, TableName, Task } from '../data/types';
 import { merge } from '../sync/merge';
-import { down, up, withDevice } from '../sync/rows';
+import { incoming, leafName, outgoing, parseLeaf, partOf, readName, sound, TooNew } from '../sync/files';
 
 const T = (s: number) => new Date(Date.UTC(2027, 2, 14, 10, 0, s)).toISOString();
 const taskRow = (change: Partial<Task> = {}): Task => ({ ...blankTask('2027-03-14'), id: 't', title: 'Task', order: 1, createdAt: T(0), updatedAt: T(0), ...change }) as Task;
@@ -27,6 +27,21 @@ describe('two devices, one record', () => {
   });
   it('lets the later change stand when both changed one field', () => {
     expect(both('tasks', taskRow(), taskRow({ title: 'Earlier', updatedAt: T(3) }), taskRow({ title: 'Later', updatedAt: T(9) })).row).toMatchObject({ title: 'Later' });
+  });
+  it('agrees even when both changed in the same millisecond', () => {
+    const { row } = both('tasks', taskRow(), taskRow({ title: 'Laptop', updatedAt: T(5) }), taskRow({ title: 'Phone', done: true, updatedAt: T(5) }));
+    expect(row).toMatchObject({ done: true });
+    expect(row.updatedAt > T(5)).toBe(true);
+    const { copy } = both('journal_entries', page(), page({ html: '<p>x</p>', text: 'x', updatedAt: T(5) }), page({ html: '<p>y</p>', text: 'y', updatedAt: T(5) }));
+    expect(copy).not.toBeNull();
+  });
+  it('keeps all writing in a diary that was copied by hand and changed on both sides', () => {
+    const { row, copy } = both('journal_entries', null, page({ html: '<p>x</p>', text: 'x', updatedAt: T(5) }), page({ html: '<p>y</p>', text: 'y', updatedAt: T(9) }));
+    expect([(row as JournalEntry).text, (copy as JournalEntry).text]).toEqual(['y', 'x']);
+    expect(both('journal_entries', null, page(), page({ mood: 'calm', updatedAt: T(5) })).copy).toBeNull();
+    expect((both('tasks', null, taskRow({ notes: 'one', updatedAt: T(3) }), taskRow({ notes: 'two', done: true, updatedAt: T(4) })).row as Task)).toMatchObject({ done: true, notes: expect.stringMatching(/two[\s\S]*one/) });
+    // the same record on both sides stays exactly as it is
+    expect(both('tasks', null, taskRow(), taskRow()).row.updatedAt).toBe(T(0));
   });
   it('never drops writing', () => {
     const notes = (both('tasks', taskRow(), taskRow({ notes: 'from the laptop', updatedAt: T(3) }), taskRow({ notes: 'from the phone', updatedAt: T(9) })).row as Task).notes;
@@ -49,9 +64,9 @@ describe('two devices, one record', () => {
   });
   it('sends no device-only setting, and keeps this device\u2019s own', () => {
     const mine = { ...defaultSettings(), createdAt: T(0), updatedAt: T(0), journalLock: { salt: 's', hash: 'h' }, browserNotifications: true } as Settings;
-    const sent = up('user_settings', mine);
-    expect(Object.keys(sent).filter((k) => /lock|browser|backup/.test(k))).toEqual([]);
-    expect(withDevice('user_settings', down<'user_settings'>({ ...sent, user_id: 'u', synced_at: 'x' }), mine, {})).toEqual(mine);
+    const sent = outgoing('user_settings', mine);
+    expect(Object.keys(sent).filter((k) => /lock|browser|backup/i.test(k))).toEqual([]);
+    expect(incoming('user_settings', sent, mine)).toEqual(mine);
   });
 });
 
@@ -66,8 +81,11 @@ describe('the list of what the account still has to hear', () => {
   const stored = async () => (await db.load()).tasks!;
   const connect = async () => {
     await db.ledger.connect('u');
-    await db.ledger.confirm((await db.ledger.pending()).map((entry) => ({ entry, row: null })));
+    const now = await db.load();
+    await db.ledger.confirm((await db.ledger.pending()).map((entry) => ({ entry, row: (now[entry.table] as Row<TableName>[]).find((r) => r.id === entry.id)! })));
   };
+  /** As if another device had written it, knowing what this one had sent. */
+  const news = (row: Row<TableName>, table: TableName = 'tasks', known: Record<string, string> = { [db.ledger.device()]: T(0) }) => db.ledger.receive({ rows: [{ table, row, by: 'phone', v: { ...known, phone: row.updatedAt } }], removed: [] }, merge);
 
   it('is empty without an account, and holds everything when one is connected', async () => {
     expect(await db.ledger.count()).toBe(0);
@@ -89,14 +107,14 @@ describe('the list of what the account still has to hear', () => {
   });
   it('takes in news without answering it', async () => {
     await connect();
-    await db.ledger.receive({ rows: [{ table: 'tasks', row: taskRow({ title: 'From the phone', updatedAt: T(5) }) }], removed: [] }, merge);
+    await news(taskRow({ title: 'From the phone', updatedAt: T(5) }));
     expect((await stored())[0]!.title).toBe('From the phone');
     expect(await list()).toEqual([]);
   });
   it('merges news with a waiting change and sends the result', async () => {
     await connect();
     await db.commit([{ table: 'tasks', put: [taskRow({ title: 'Mine', updatedAt: T(4) })] }]);
-    await db.ledger.receive({ rows: [{ table: 'tasks', row: taskRow({ done: true, completedAt: T(5), updatedAt: T(5) }) }], removed: [] }, merge);
+    await news(taskRow({ done: true, completedAt: T(5), updatedAt: T(5) }));
     expect((await stored())[0]).toMatchObject({ title: 'Mine', done: true });
     expect(await list()).toMatchObject([{ base: { done: true } }]);
   });
@@ -110,7 +128,40 @@ describe('the list of what the account still has to hear', () => {
     // deleted here, after everything the account knows, even with this device's clock behind
     await db.commit([{ table: 'tasks', remove: ['t'] }]);
     expect((await list())[0]!.gone! > T(9)).toBe(true);
-    await db.ledger.receive({ rows: [{ table: 'tasks', row: taskRow({ updatedAt: T(9) }) }], removed: [] }, merge);
+    await news(taskRow({ updatedAt: T(9) }));
+    expect(await stored()).toEqual([]);
+  });
+  it('takes a later version, however many edits it is ahead, and joins one made apart', async () => {
+    await connect();
+    await db.commit([{ table: 'tasks', put: [taskRow({ title: 'Mine', updatedAt: T(4) })] }]);
+    await db.ledger.confirm([{ entry: (await list())[0]!, row: taskRow({ title: 'Mine', updatedAt: T(4) }) }]);
+    // the phone did not know "Mine" when it ticked the task: both stay
+    await news(taskRow({ done: true, completedAt: T(5), updatedAt: T(5) }));
+    expect((await stored())[0]).toMatchObject({ title: 'Mine', done: true });
+    const [merged] = await list();
+    expect(merged).toMatchObject({ v: { phone: T(5), [db.ledger.device()]: T(4) } });
+    await db.ledger.confirm([{ entry: merged!, row: (await stored())[0]! }]);
+    // forty edits later on the phone, starting from the joined one: no rival, simply newer
+    await news(taskRow({ title: 'Phone', updatedAt: T(50) }), 'tasks', { [db.ledger.device()]: (await stored())[0]!.updatedAt });
+    expect((await stored())[0]!.title).toBe('Phone');
+    expect(await list()).toEqual([]);
+    // an old copy, still lying in the phone's file, changes nothing
+    await news(taskRow({ title: 'Old', updatedAt: T(5) }));
+    expect((await stored())[0]!.title).toBe('Phone');
+  });
+  it('keeps both versions of a page that was written in two places', async () => {
+    await db.commit([{ table: 'journal_entries', put: [page()] }]);
+    await connect();
+    await db.commit([{ table: 'journal_entries', put: [page({ html: '<p>laptop</p>', text: 'laptop', updatedAt: T(4) })] }]);
+    await news(page({ html: '<p>phone</p>', text: 'phone', updatedAt: T(6) }), 'journal_entries');
+    expect((await db.load()).journal_entries!.map((p) => p.text).sort()).toEqual(['laptop', 'phone']);
+  });
+  it('keeps what was here before signing in, even if the account once deleted it', async () => {
+    await db.ledger.connect('u');
+    await db.ledger.receive({ rows: [], removed: [{ table: 'tasks', id: 't', at: T(30) }] }, merge);
+    expect((await stored())[0]!.updatedAt > T(30)).toBe(true);
+    // but not when the whole diary was erased on purpose
+    await db.ledger.receive({ rows: [], removed: [{ table: 'tasks', id: 't', at: T(40), all: true }] }, merge);
     expect(await stored()).toEqual([]);
   });
   it('fetches a missing photo once', async () => {
@@ -119,5 +170,24 @@ describe('the list of what the account still has to hear', () => {
     expect(await (await db.getFile('p'))!.text()).toBe('x');
     await db.getFile('p');
     expect(asked).toBe(1);
+  });
+});
+
+describe('the files in Google Drive', () => {
+  const leaf = (change: object = {}) => JSON.stringify({ app: 'daybook-2027', format: 1, owner: 'me', device: 'abc', table: 'tasks', part: '2027-03', savedAt: T(0), rows: [{ row: taskRow(), v: { xyz: T(0) } }], removed: [], ...change });
+  it('have a name for each table, month and device', () => {
+    expect(leafName('tasks', partOf('tasks', taskRow()), 'abc')).toBe('tasks.2027-03.abc.json');
+    expect(partOf('habits', taskRow())).toBe('all');
+    expect(readName('tasks.2027-03.abc.json')).toEqual({ table: 'tasks', part: '2027-03', device: 'abc' });
+    expect([readName('photo.1'), readName('nothing.all.abc.json'), readName('../tasks.all.a.json')]).toEqual([null, null, null]);
+  });
+  it('are only read when they belong to this account and make sense', () => {
+    expect(parseLeaf(leaf(), 'me')!.rows[0]!.v).toEqual({ xyz: T(0), abc: T(0) });
+    expect(parseLeaf(leaf(), 'somebody else')).toBeNull();
+    expect(parseLeaf('{"app":', 'me')).toBeNull();
+    expect(parseLeaf(leaf({ rows: [{ row: { id: 5 } }, null] }), 'me')!.rows).toEqual([]);
+    expect(() => parseLeaf(leaf({ format: 2 }), 'me')).toThrow(TooNew);
+    expect(sound('tasks', taskRow())).toMatchObject({ id: 't' });
+    expect(sound('tasks', { ...taskRow(), title: 5 } as never)).toBeNull();
   });
 });

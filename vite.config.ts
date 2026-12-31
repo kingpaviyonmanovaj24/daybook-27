@@ -1,8 +1,10 @@
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 /** Writes the service worker with the files of this build in it. */
 function offline(): Plugin {
@@ -24,13 +26,40 @@ function offline(): Plugin {
   };
 }
 
+/** Runs api/auth.js on this computer, as the host does when Daybook is online. The values come from .env.local. */
+function signIn(): Plugin {
+  const use = (mode: string, root: string, middlewares: Connect.Server) => {
+    for (const [k, v] of Object.entries(loadEnv(mode, root, ['GOOGLE_', 'SESSION_', 'DAYBOOK_TEST_']))) process.env[k] ??= v;
+    middlewares.use('/api/auth', (req, res) => {
+      const parts: Buffer[] = [];
+      req.on('data', (c: Buffer) => parts.push(c));
+      req.on('end', () => {
+        void (async () => {
+          const { POST } = (await import(pathToFileURL(join(root, 'api/auth.js')).href)) as { POST: (r: Request) => Promise<Response> };
+          const headers = new Headers(Object.entries(req.headers).flatMap(([k, v]) => (v === undefined ? [] : [[k, String(v)] as [string, string]])));
+          const reply = req.method === 'POST' ? await POST(new Request(`http://${req.headers.host}${req.originalUrl}`, { method: 'POST', headers, body: Buffer.concat(parts) })) : new Response(null, { status: 405 });
+          res.statusCode = reply.status;
+          reply.headers.forEach((v, k) => k !== 'set-cookie' && res.setHeader(k, v));
+          res.setHeader('set-cookie', reply.headers.getSetCookie());
+          res.end(await reply.text());
+        })().catch(() => ((res.statusCode = 500), res.end()));
+      });
+    });
+  };
+  return {
+    name: 'daybook-sign-in',
+    configureServer: (s) => use(s.config.mode, s.config.root, s.middlewares),
+    configurePreviewServer: (s) => use(s.config.mode, s.config.root, s.middlewares),
+  };
+}
+
 export default defineConfig({
   base: './',
-  plugins: [react(), tailwindcss(), offline()],
+  plugins: [react(), tailwindcss(), offline(), signIn()],
   // one address for both, so the diary you write in development is the one you see in the built app
   server: { port: 2027, strictPort: true },
   preview: { port: 2027, strictPort: true },
   // pages load on demand; naming what they need keeps the first visit to one from reloading the app in development
   optimizeDeps: { include: ['recharts', '@tiptap/core', '@tiptap/react', '@tiptap/starter-kit', '@tiptap/extension-list', '@tiptap/pm/state', '@tiptap/pm/view'] },
-  build: { target: 'es2023', chunkSizeWarningLimit: 900, assetsInlineLimit: 2048 },
+  build: { target: 'es2023', chunkSizeWarningLimit: 1000, assetsInlineLimit: 2048 },
 });

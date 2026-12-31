@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>DAYBOOK 2027</title>
+    <meta name="description" content="A year of becoming. A private diary, planner and growth journal for 2027." />
+    <meta name="theme-color" content="#16274b" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <script>
+      // Dress the page in the right light before anything is drawn.
+      (function () {
+        var r = document.documentElement, s = {};
+        try { s = JSON.parse(localStorage.getItem('daybook:look')) || {}; } catch (e) {}
+        var d = new Date(), h = d.getHours();
+        var at = /[?&]now=([^&]+)/.exec(location.search);
+        if (at && location.hostname === 'localhost') { var t = new Date(decodeURIComponent(at[1])); if (!isNaN(t)) h = t.getHours(); }
+        else if (s.timeZone && s.timeZone !== 'auto') try { h = +new Intl.DateTimeFormat('en-GB', { timeZone: s.timeZone, hour: '2-digit', hourCycle: 'h23' }).format(d); } catch (e) {}
+        var p = s.theme && s.theme !== 'auto' ? s.theme : h >= 23 || h < 4 ? 'midnight' : h < 6 ? 'dawn' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 19 ? 'evening' : 'night';
+        r.dataset.phase = p;
+        r.dataset.tone = p === 'morning' || p === 'afternoon' || p === 'evening' ? 'light' : 'dark';
+        r.dataset.accent = s.accent || 'auto';
+        r.dataset.fonts = s.fonts || 'lora';
+        if (s.calm) r.dataset.calm = '';
+      })();
+    </script>
+    <style>
+      /* seen only until the diary opens */
+      .opening { position: fixed; inset: 0; display: grid; place-content: center; margin: 0; padding: 2rem; font: italic 1.15rem/1.6 Georgia, serif; text-align: center; color: #2c3a44; background: linear-gradient(#cfdfe8, #f3e7d2); opacity: 0; animation: opening 0.5s 0.6s forwards; }
+      :root[data-tone='dark'] .opening { color: #dfe6f0; background: linear-gradient(#0a142c, #24375e); }
+      @keyframes opening { to { opacity: 1; } }
+    </style>
+    <script>
+      // If the app itself cannot be fetched, say so instead of showing an empty page.
+      addEventListener('error', function (e) {
+        var t = e.target, p = document.querySelector('.opening');
+        if (p && t && t.tagName === 'SCRIPT') p.textContent = 'Daybook could not be loaded. Your diary is safe. Check that Daybook is running on this computer, then reload the page.';
+      }, true);
+    </script>
+  </head>
+  <body>
+    <div id="root">
+      <p class="opening">Opening your diary</p>
+    </div>
+    <noscript>DAYBOOK 2027 needs JavaScript to open your diary.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

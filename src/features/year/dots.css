@@ -1,0 +1,93 @@
+/* Months run down and days run across; on a phone the page turns and the year reads downwards. */
+.year-dots {
+  display: grid;
+  grid-template-columns: 2.5rem repeat(31, minmax(0, 1fr));
+  align-items: center;
+}
+.year-dots > .month-label {
+  grid-area: calc(var(--m) + 2) / 1;
+}
+.year-dots > .day-label {
+  grid-area: 1 / calc(var(--d) + 1);
+}
+.year-dots > .year-dot {
+  grid-area: calc(var(--m) + 2) / calc(var(--d) + 1);
+}
+@media (max-width: 767px) {
+  .year-dots:not(.year-dots-wide) {
+    grid-template-columns: 1.7rem repeat(12, minmax(0, 1fr));
+  }
+  .year-dots:not(.year-dots-wide) > .month-label {
+    grid-area: 1 / calc(var(--m) + 2);
+  }
+  .year-dots:not(.year-dots-wide) > .day-label {
+    grid-area: calc(var(--d) + 1) / 1;
+  }
+  .year-dots:not(.year-dots-wide) > .year-dot {
+    grid-area: calc(var(--d) + 1) / calc(var(--m) + 2);
+  }
+}
+
+.year-dot {
+  position: relative;
+  aspect-ratio: 1;
+  width: 100%;
+  max-width: 2.9rem;
+  margin-inline: auto;
+  border-radius: 50%;
+}
+.year-dot::before {
+  content: '';
+  position: absolute;
+  inset: 4%;
+  border-radius: 50%;
+  background: var(--c, var(--level-0));
+  transform: scale(var(--s));
+  transition:
+    transform 0.3s var(--ease-out-soft),
+    background-color 0.45s ease;
+}
+.year-dot:hover::before,
+.year-dot[aria-expanded='true']::before {
+  transform: scale(calc(var(--s) * 0.82 + 0.24));
+}
+.year-dot[data-status='future']::before {
+  background: var(--ink);
+  opacity: 0.2;
+}
+/* hollow: a rest day, or a day that had plans and no record */
+.year-dot[data-hollow]::before {
+  background: transparent;
+  box-shadow: inset 0 0 0 2.5px var(--level-0);
+}
+.year-dot[data-hollow='rest']::before {
+  box-shadow: inset 0 0 0 2.5px var(--sage);
+}
+/* a light centre: everything planned that day was done */
+.year-dot[data-complete]::before {
+  background-image: radial-gradient(circle, var(--solid) 0 13%, transparent 15.5%);
+}
+.year-dot[data-milestone]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--milestone);
+  border-radius: 50%;
+}
+.year-dot[data-today] {
+  box-shadow: 0 0 0 1.5px var(--ink);
+}
+.year-dot[data-today][data-milestone]::after {
+  inset: 2px;
+}
+/* the year fills in from January onwards */
+.year-dots[data-fresh] > .year-dot::before {
+  animation: dot-in 0.55s var(--ease-out-soft) backwards;
+  animation-delay: calc(var(--m) * 34ms + var(--d) * 9ms);
+}
+@keyframes dot-in {
+  from {
+    opacity: 0;
+    transform: scale(0.1);
+  }
+}

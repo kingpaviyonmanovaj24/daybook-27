@@ -1,0 +1,23 @@
+{
+  "name": "DAYBOOK 2027",
+  "short_name": "Daybook",
+  "description": "A year of becoming. A private diary, planner and growth journal for 2027.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101f42",
+  "theme_color": "#16274b",
+  "lang": "en",
+  "categories": ["lifestyle", "productivity"],
+  "icons": [
+    { "src": "icon.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "icon-512.png", "type": "image/png", "sizes": "512x512" },
+    { "src": "icon-mask.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Write today's page", "url": "./#/journal/new", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Focus", "url": "./#/focus/timer", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
+  ]
+}

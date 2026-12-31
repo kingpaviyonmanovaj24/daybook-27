@@ -1,0 +1,103 @@
+/* A linen board in a frame, with real-looking paper on it. */
+.board {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+}
+.board-frame {
+  padding: 10px;
+  border-radius: 24px;
+}
+.piece {
+  position: absolute;
+  top: 0;
+  left: 0;
+  cursor: grab;
+  transition: opacity 0.35s, filter 0.35s;
+  outline: none;
+}
+.piece[data-held] { cursor: grabbing; }
+.piece[data-faded] { opacity: 0.16; filter: saturate(0.4); }
+.piece:focus-visible > .board-paper { outline: 2px solid var(--accent); outline-offset: 5px; }
+.piece[data-on] > .board-paper { outline: 1.5px solid var(--accent); outline-offset: 5px; }
+
+.board-paper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  container-type: size;
+  border-radius: 3px;
+  background: var(--card);
+  color: var(--card-ink);
+  box-shadow:
+    0 1px 1px rgb(20 16 10 / 0.16),
+    0 14px 22px -12px rgb(20 16 10 / 0.42);
+  transition: box-shadow 0.25s;
+}
+.piece:hover > .board-paper { box-shadow: 0 1px 1px rgb(20 16 10 / 0.16), 0 20px 28px -13px rgb(20 16 10 / 0.5); }
+.piece[data-held] > .board-paper { box-shadow: 0 1px 1px rgb(20 16 10 / 0.12), 0 34px 40px -18px rgb(20 16 10 / 0.55); }
+
+.board-paper[data-paper='ivory'] { --card: #fbf6e8; --card-ink: #2b2a26; }
+.board-paper[data-paper='sage'] { --card: #dce6d4; --card-ink: #22312a; }
+.board-paper[data-paper='blue'] { --card: #d7e2ec; --card-ink: #202d3c; }
+.board-paper[data-paper='amber'] { --card: #f3e0ba; --card-ink: #37290f; }
+.board-paper[data-paper='ink'] { --card: #22304a; --card-ink: #f3eddd; }
+/* the same paper under a lamp instead of daylight */
+:root[data-tone='dark'] .board-paper[data-paper='ivory'] { --card: #e6decb; }
+:root[data-tone='dark'] .board-paper[data-paper='sage'] { --card: #c3cfba; }
+:root[data-tone='dark'] .board-paper[data-paper='blue'] { --card: #bccad7; }
+:root[data-tone='dark'] .board-paper[data-paper='amber'] { --card: #dcc698; }
+:root[data-tone='dark'] .board-paper[data-paper='ink'] { --card: #2b3c5e; }
+
+/* a pin holds paper, tape holds photographs */
+.board-paper[data-hold='pin']::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: -7px;
+  left: 50%;
+  width: 15px;
+  height: 15px;
+  margin-left: -7px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, color-mix(in oklab, var(--pin) 30%, white), var(--pin) 46%, color-mix(in oklab, var(--pin) 70%, black));
+  box-shadow: 1px 7px 5px -2px rgb(20 16 10 / 0.42);
+}
+.board-paper[data-hold='tape']::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: -13px;
+  left: 50%;
+  width: 92px;
+  height: 25px;
+  margin-left: -46px;
+  transform: rotate(-1.6deg);
+  background:
+    linear-gradient(90deg, rgb(255 255 255 / 0.32), transparent 14% 86%, rgb(255 255 255 / 0.28)),
+    color-mix(in srgb, color-mix(in oklab, var(--pin) 38%, #f7ecd2) 74%, transparent);
+  box-shadow: 0 1px 2px rgb(20 16 10 / 0.16);
+  clip-path: polygon(0 0, 2% 25%, 0 50%, 2% 75%, 0 100%, 100% 100%, 98% 75%, 100% 50%, 98% 25%, 100% 0);
+}
+
+.board-handle {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  touch-action: none;
+}
+.board-handle::before {
+  content: '';
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: var(--solid);
+  transition: transform 0.15s;
+}
+.board-handle:hover::before { transform: scale(1.25); }
+.board-handle[data-turn] { cursor: grab; }
+.board-handle[data-size] { cursor: nwse-resize; }
+.board-handle[data-size]::before { border-radius: 4px; }

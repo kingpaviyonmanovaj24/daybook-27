@@ -1,0 +1,235 @@
+/*
+ * Six environments. Each one sets every colour the interface uses, so changing the time of day
+ * changes the glass, the ink, the accent and the sky together. Text contrast is measured against
+ * the real scenery by scripts/checks/contrast.mjs; run it after touching a value here.
+ */
+:root {
+  --ff-serif: 'Lora Variable', Georgia, 'Times New Roman', serif;
+  --ff-sans: 'DM Sans Variable', system-ui, 'Segoe UI', sans-serif;
+  --ff-mono: 'DM Mono', ui-monospace, Consolas, monospace;
+}
+:root[data-fonts='playfair'] {
+  --ff-serif: 'Playfair Display Variable', Georgia, serif;
+  --ff-sans: 'Inter Variable', system-ui, 'Segoe UI', sans-serif;
+}
+
+/* ---- shared by the bright hours ---- */
+:is(:root, .lit)[data-tone='light'] {
+  color-scheme: light;
+  --sage: #357a48;
+  --blue: #316ba9;
+  --amber: #9f690c;
+  --rose: #853866;
+  --clay: #b35025;
+  --stone: #7a7468;
+  --danger: #97291a;
+  --lift: 1.4;
+  --edge: rgb(255 255 255 / 0.58);
+  --sheen: rgb(255 255 255 / 0.7);
+  --mood-amazing: #c47f0e;
+  --mood-happy: #dcae3c;
+  --mood-calm: #5b9468;
+  --mood-neutral: #9b9485;
+  --mood-tired: #7e93ab;
+  --mood-stressed: #bf5a2e;
+  --mood-sad: #3d6da3;
+  --level-1: #d2895a;
+  --level-2: #e6c868;
+  --level-3: #83b283;
+  --level-4: #2f7046;
+  --level-0: rgb(70 78 74 / 0.24);
+  --milestone: #853866;
+  --flag: #c63f27;
+  --paper: #fdf8ed;
+  --paper-ink: #2b2a26;
+  --paper-line: rgb(74 92 118 / 0.17);
+}
+
+/* ---- shared by the dark hours ---- */
+:is(:root, .lit)[data-tone='dark'] {
+  color-scheme: dark;
+  --sage: #6fad78;
+  --blue: #5b96d6;
+  --amber: #c49231;
+  --rose: #cc75ba;
+  --clay: #d0672e;
+  --stone: #8f8c86;
+  --danger: #f0a090;
+  --lift: 0.55;
+  --mood-amazing: #dfa23a;
+  --mood-happy: #e6cd7a;
+  --mood-calm: #7db789;
+  --mood-neutral: #96938b;
+  --mood-tired: #8ba2be;
+  --mood-stressed: #cf7049;
+  --mood-sad: #5b8fcb;
+  --level-1: #c67d50;
+  --level-2: #dcc06a;
+  --level-3: #93c39a;
+  --level-4: #3f9d64;
+  --level-0: rgb(190 200 220 / 0.25);
+  --milestone: #d98ab6;
+  --flag: #f0b562;
+  --paper-line: rgb(190 205 235 / 0.1);
+}
+
+:is(:root, .lit)[data-phase='dawn'] {
+  --ground: #0a1426;
+  --sky: linear-gradient(#0a142c 0%, #16274b 14%, #2c4370 25%, #5c7397 34%, #93a4b8 40%);
+  --sky-top: #0a142c;
+  --sky-ink: #eef2f8;
+  --sky-ink-2: #d6dfec;
+  --veil: rgb(10 20 44 / 0.6);
+  --wash: rgb(10 19 40 / 0.58);
+  --mist: 126 148 184;
+  --glass: rgb(15 27 54 / 0.74);
+  --glass-top: rgb(26 41 74 / 0.72);
+  --solid: rgb(14 25 50 / 0.94);
+  --edge: rgb(170 196 235 / 0.17);
+  --sheen: rgb(200 220 250 / 0.1);
+  --shade: rgb(2 7 20 / 0.55);
+  --ink: #edf1f7;
+  --ink-2: #c4cfe1;
+  --ink-3: #a9b8cf;
+  --line: rgb(170 196 235 / 0.15);
+  --well: rgb(160 190 235 / 0.09);
+  --well-2: rgb(160 190 235 / 0.16);
+  --phase-accent: #a9c6ec;
+  --phase-on-accent: #0d1a33;
+  --paper: #14223f;
+  --paper-ink: #e8edf5;
+}
+:is(:root, .lit)[data-phase='morning'] {
+  --ground: #36544a;
+  --sky: linear-gradient(#7fb0d3 0%, #b4cfdc 12%, #efdfc4 24%, #fbdca6 32%, #ffd08a 40%);
+  --sky-top: #7fb0d3;
+  --sky-ink: #1e2d2a;
+  --sky-ink-2: #37473f;
+  --veil: rgb(255 243 219 / 0.64);
+  --wash: rgb(255 246 228 / 0.46);
+  --mist: 255 238 206;
+  --glass: rgb(255 250 240 / 0.8);
+  --glass-top: rgb(255 252 246 / 0.84);
+  --solid: rgb(253 248 238 / 0.96);
+  --shade: rgb(64 60 32 / 0.24);
+  --ink: #25302b;
+  --ink-2: #3e4c43;
+  --ink-3: #505c52;
+  --line: rgb(52 70 56 / 0.14);
+  --well: rgb(70 92 70 / 0.075);
+  --well-2: rgb(70 92 70 / 0.13);
+  --phase-accent: #33613f;
+  --phase-on-accent: #fffaf0;
+}
+:is(:root, .lit)[data-phase='afternoon'] {
+  --ground: #2f594f;
+  --sky: linear-gradient(#4a90cd 0%, #82b6df 15%, #b9d8ed 27%, #e2f0f7 40%);
+  --sky-top: #4a90cd;
+  --sky-ink: #0f2536;
+  --sky-ink-2: #203846;
+  --veil: rgb(231 243 250 / 0.62);
+  --wash: rgb(234 244 250 / 0.5);
+  --mist: 244 250 253;
+  --glass: rgb(255 255 255 / 0.8);
+  --glass-top: rgb(255 255 255 / 0.86);
+  --solid: rgb(250 253 255 / 0.97);
+  --shade: rgb(20 50 76 / 0.22);
+  --ink: #1b2a36;
+  --ink-2: #384a58;
+  --ink-3: #4a5b69;
+  --line: rgb(30 60 85 / 0.13);
+  --well: rgb(40 80 115 / 0.065);
+  --well-2: rgb(40 80 115 / 0.12);
+  --phase-accent: #205882;
+  --phase-on-accent: #ffffff;
+}
+:is(:root, .lit)[data-phase='evening'] {
+  --ground: #252a39;
+  --sky: linear-gradient(#6f7ea3 0%, #ad8f9f 11%, #e39c86 21%, #f7b982 31%, #ffd79a 40%);
+  --sky-top: #6f7ea3;
+  --sky-ink: #2e1b18;
+  --sky-ink-2: #331c16;
+  --veil: rgb(255 226 196 / 0.66);
+  --wash: rgb(255 231 206 / 0.44);
+  --mist: 255 218 184;
+  --glass: rgb(255 243 231 / 0.82);
+  --glass-top: rgb(255 248 240 / 0.86);
+  --solid: rgb(254 244 234 / 0.96);
+  --shade: rgb(80 34 22 / 0.28);
+  --ink: #35241f;
+  --ink-2: #4d3931;
+  --ink-3: #604b42;
+  --line: rgb(90 50 35 / 0.15);
+  --well: rgb(130 75 50 / 0.085);
+  --well-2: rgb(130 75 50 / 0.15);
+  --phase-accent: #8d3820;
+  --phase-on-accent: #fff6ec;
+}
+:is(:root, .lit)[data-phase='night'] {
+  --ground: #081020;
+  --sky: linear-gradient(#081122 0%, #10203f 15%, #1d3258 27%, #34507a 40%);
+  --sky-top: #081122;
+  --sky-ink: #f3eee3;
+  --sky-ink-2: #d2d5db;
+  --veil: rgb(8 17 34 / 0.45);
+  --wash: rgb(8 15 30 / 0.58);
+  --mist: 74 100 142;
+  --glass: rgb(13 23 43 / 0.76);
+  --glass-top: rgb(23 36 62 / 0.74);
+  --solid: rgb(12 21 40 / 0.95);
+  --edge: rgb(150 178 220 / 0.16);
+  --sheen: rgb(190 210 245 / 0.09);
+  --shade: rgb(0 4 14 / 0.6);
+  --ink: #f1ece1;
+  --ink-2: #cacdd4;
+  --ink-3: #abb3c4;
+  --line: rgb(160 184 224 / 0.14);
+  --well: rgb(150 178 225 / 0.08);
+  --well-2: rgb(150 178 225 / 0.15);
+  --phase-accent: #e3b872;
+  --phase-on-accent: #1f1606;
+  --paper: #121d36;
+  --paper-ink: #efe9dc;
+}
+:is(:root, .lit)[data-phase='midnight'] {
+  --ground: #04080f;
+  --sky: linear-gradient(#03060d 0%, #070d1b 17%, #0d1729 29%, #172640 40%);
+  --sky-top: #03060d;
+  --sky-ink: #ddd8cc;
+  --sky-ink-2: #a9adb6;
+  --veil: rgb(3 6 13 / 0.4);
+  --wash: rgb(3 6 13 / 0.5);
+  --mist: 34 50 78;
+  --glass: rgb(9 14 25 / 0.76);
+  --glass-top: rgb(16 24 40 / 0.72);
+  --solid: rgb(8 13 23 / 0.96);
+  --edge: rgb(130 150 185 / 0.13);
+  --sheen: rgb(170 190 225 / 0.06);
+  --shade: rgb(0 0 0 / 0.65);
+  --ink: #dcd7cb;
+  --ink-2: #abafb8;
+  --ink-3: #979eae;
+  --line: rgb(140 160 195 / 0.13);
+  --well: rgb(140 162 200 / 0.07);
+  --well-2: rgb(140 162 200 / 0.13);
+  --phase-accent: #c8a56e;
+  --phase-on-accent: #171004;
+  --paper: #0c1424;
+  --paper-ink: #dcd7cb;
+}
+
+/* ---- accent: follows the light unless one is chosen ---- */
+:root {
+  --accent: var(--phase-accent);
+  --on-accent: var(--phase-on-accent);
+}
+:root[data-tone='light'][data-accent='sage'] { --accent: #3a6a46; --on-accent: #fffaf0; }
+:root[data-tone='light'][data-accent='blue'] { --accent: #26608f; --on-accent: #ffffff; }
+:root[data-tone='light'][data-accent='amber'] { --accent: #895607; --on-accent: #fffaf0; }
+:root[data-tone='light'][data-accent='clay'] { --accent: #a1452a; --on-accent: #fff6ec; }
+:root[data-tone='light'][data-accent='rose'] { --accent: #853866; --on-accent: #fff5fa; }
+:root[data-tone='dark'][data-accent='sage'] { --accent: #93c39a; --on-accent: #0d1c11; }
+:root[data-tone='dark'][data-accent='blue'] { --accent: #a9c6ec; --on-accent: #0d1a33; }
+:root[data-tone='dark'][data-accent='amber'] { --accent: #e3b872; --on-accent: #1f1606; }
+:root[data-tone='dark'][data-accent='clay'] { --accent: #e59c78; --on-accent: #240e05; }
+:root[data-tone='dark'][data-accent='rose'] { --accent: #dea0c2; --on-accent: #270f1d; }

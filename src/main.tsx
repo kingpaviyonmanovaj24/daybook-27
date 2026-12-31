@@ -4,11 +4,15 @@ import { RouterProvider } from 'react-router/dom';
 import './styles/index.css';
 import { router } from './app/routes';
 import { CannotOpen } from './app/CannotOpen';
-import { openDiary, settings } from './data/store';
+import { ledger, openDiary, settings } from './data/store';
+import { startSync } from './sync/account';
 import { indexedDbAdapter } from './data/indexeddb';
 import { setZone, startClock } from './lib/clock';
+import { watchForNewer } from './lib/fresh';
+import { toast } from './ui/toast';
 import { runForLeader } from './lib/leader';
 import { openTimer } from './features/focus/timer';
+import { startKeeper } from './features/review/keeper';
 import { startReminders } from './features/reminders/engine';
 import { sweepMedia } from './logic/actions';
 
@@ -21,9 +25,11 @@ async function open() {
   await openDiary(await indexedDbAdapter(name), name);
   setZone(settings().timeZone);
   startClock();
-  runForLeader();
+  runForLeader(name);
+  void startSync(name);
   openTimer();
   startReminders();
+  startKeeper();
   root.render(
     <StrictMode>
       <RouterProvider router={router} />
@@ -34,7 +40,8 @@ async function open() {
     Object.assign(window, { daybook: { ...store, ...diary, ...actions } });
   }
   void navigator.storage?.persist?.();
-  void sweepMedia();
+  // with an account, this waits until the other devices' pages are here too
+  if (!ledger()?.account()) void sweepMedia();
 }
 
 open().catch((error: unknown) => {
@@ -45,6 +52,7 @@ open().catch((error: unknown) => {
 if ('serviceWorker' in navigator) {
   if (import.meta.env.PROD) {
     addEventListener('load', () => {
+      watchForNewer(() => toast('A newer Daybook is ready', { kind: 'done', slot: 'newer', life: 60_000, action: { label: 'Reload', run: () => location.reload() } }));
       navigator.serviceWorker.register('./sw.js').catch(() => undefined);
       // the landscapes of the other hours can wait until this page has everything it needs
       void navigator.serviceWorker.ready.then((r) => setTimeout(() => r.active?.postMessage('keep the rest'), 6000));

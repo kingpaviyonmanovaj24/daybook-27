@@ -9,14 +9,18 @@ import { AddButton, TopBar } from './TopBar';
 import { Welcome } from './Welcome';
 import { CaptureDialog } from '../features/capture/CaptureDialog';
 import { openCapture, useCapture } from '../features/capture/capture';
+import { Cheers } from '../features/cheer/Cheers';
 import { NotificationCenter } from '../features/reminders/Center';
+import { NewPassword } from '../features/settings/Devices';
 import { SearchDialog } from '../features/search/SearchDialog';
 import { openSearch } from '../features/search/search';
 import { JourneySheet } from '../features/journey/JourneySheet';
 import { useMilestoneMoments } from '../features/journey/moments';
+import { Reschedule } from '../features/today/Reschedule';
 import { useRoom } from './room';
 import { applyPreferences, showMode, showPhase, useLook } from '../scene/look';
 import { Scene } from '../scene/Scene';
+import { useStage } from '../scene/stage';
 import { hasUnsaved, useSettings } from '../data/store';
 import { setZone, useClock } from '../lib/clock';
 import { cn, toTop } from '../ui/cn';
@@ -30,15 +34,16 @@ export function Shell() {
   const { pathname, state } = useLocation();
   const { onboarded } = useSettings();
   const { alone, quiet } = useRoom();
+  const away = useStage((s) => s.phase === 'lift' || s.phase === 'play');
   useLight();
   useShortcuts();
   useMilestoneMoments();
 
   const top = pathname.split('/')[1] ?? '';
   useEffect(() => {
-    const away = onboarded && top !== 'today' && top !== '';
-    useLook.setState({ quiet: away });
-    if (away) void showMode('day');
+    const elsewhere = onboarded && top !== 'today' && top !== '';
+    useLook.setState({ quiet: elsewhere });
+    if (elsewhere) void showMode('day');
   }, [top, onboarded]);
   // every page starts at its top, unless it only changed its own address
   const last = useRef(pathname);
@@ -57,7 +62,7 @@ export function Shell() {
         <>
           {!quiet && <Sidebar />}
           <div className={cn('transition-[padding] duration-300 ease-out-soft', quiet ? '' : narrow ? 'lg:pl-[88px]' : 'lg:pl-[246px]')}>
-            <div className="relative mx-auto max-w-[1360px] px-4 pb-32 sm:px-6 lg:px-8 lg:pb-16">
+            <div data-away={away || undefined} inert={away} className="stage-page relative mx-auto max-w-[1360px] px-4 pb-32 sm:px-6 lg:px-8 lg:pb-16">
               {!quiet && <TopBar />}
               <main id="main" tabIndex={-1} className="focus:outline-none">
                 <Fallback key={top} at={pathname}>
@@ -69,8 +74,10 @@ export function Shell() {
             </div>
           </div>
           {!alone && <MobileBar />}
-          {!alone && <AddButton />}
+          {!alone && !away && <AddButton />}
           <JourneySheet />
+          <Reschedule />
+          <Cheers />
           <CaptureDialog />
           <NotificationCenter />
           <SearchDialog />
@@ -79,6 +86,7 @@ export function Shell() {
       ) : (
         <Welcome />
       )}
+      <NewPassword />
       <AskHost />
       <Toasts />
     </TooltipProvider>

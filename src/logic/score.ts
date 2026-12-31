@@ -35,7 +35,7 @@ const sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0);
 /** What was measured against a target that day, each from 0 to 1, and the share of the wellness list that was ticked. */
 function healthParts(day: Day, s: Settings) {
   const measured: number[] = [];
-  if (day.water > 0 && s.waterTarget) measured.push(cap(day.water / s.waterTarget));
+  if (day.water > 0 && day.waterTarget) measured.push(cap(day.water / day.waterTarget));
   if (day.sleep) measured.push(cap(day.sleep.minutes / s.sleepTarget));
   if (day.moveMinutes > 0) measured.push(cap(day.moveMinutes / 30));
   const ticks = s.wellness.length ? cap((day.note?.wellness ?? []).filter((id) => s.wellness.some((w) => w.id === id)).length / s.wellness.length) : 0;
@@ -50,7 +50,7 @@ export function healthValue(day: Day, s: Settings): number | null {
 /** For the score, any two signals at target fill the area, so that one more line can only add to it. */
 function healthShare(day: Day, s: Settings) {
   const { measured, ticks } = healthParts(day, s);
-  return cap((sum(measured) + ticks + (day.water > 0 && !s.waterTarget ? 0.5 : 0)) / 2);
+  return cap((sum(measured) + ticks + (day.water > 0 && !day.waterTarget ? 0.5 : 0)) / 2);
 }
 /** One solved problem counts like fifteen minutes of study. */
 export const placementValue = (day: Day, s: Settings) => cap((day.studyMinutes + 15 * day.problems.filter((p) => p.status === 'solved').length) / s.studyTarget);
@@ -71,7 +71,7 @@ export interface Score {
 export function scoreDay(day: Day, s: Settings): Score {
   const w = s.score.weights;
   const values: Record<Area, [number, boolean]> = {
-    tasks: [day.tasks.length ? day.tasksDone / day.tasks.length : 0, day.tasks.length > 0],
+    tasks: [day.tasksPlanned ? day.tasksDone / day.tasksPlanned : 0, day.tasksPlanned > 0],
     habits: [day.habitsDue ? day.habitsDone / day.habitsDue : 0, day.habitsDue > 0],
     focus: [cap(day.focusMinutes / s.focusTarget), true],
     health: [healthShare(day, s), true],
@@ -99,8 +99,8 @@ export function statusOf(day: Day, today: DateKey): DayStatus {
   if (day.date > today) return 'future';
   if (day.note?.rest) return 'rest';
   if (!day.scored) return day.planned && day.date < today ? 'unmarked' : 'quiet';
-  const planned = day.tasks.length + day.habitsDue;
-  return planned > 0 && day.tasksDone === day.tasks.length && day.habitsDone === day.habitsDue ? 'complete' : 'partial';
+  const planned = day.tasksPlanned + day.habitsDue;
+  return planned > 0 && day.tasksDone === day.tasksPlanned && day.habitsDone === day.habitsDue ? 'complete' : 'partial';
 }
 
 /** 0 = nothing recorded, 1 low, 2 moderate, 3 good, 4 highly productive */

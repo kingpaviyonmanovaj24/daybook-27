@@ -1,6 +1,6 @@
 import { NotebookPen, PencilLine } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import { answer, MOOD_OF, pageOf, QUESTIONS, reviewId, toJournal, type Span } from '../../logic/review';
+import { answer, MOOD_OF, pageOf, questionsFor, reviewId, toJournal, type Span } from '../../logic/review';
 import { data, useRow, useSettings } from '../../data/store';
 import type { DateKey } from '../../lib/dates';
 import { cn, step } from '../../ui/cn';
@@ -12,8 +12,8 @@ export function Reflection({ span, at, title, date, drafts, i = 2, className }: 
   const go = useNavigate();
   const { journalLines } = useSettings();
   const row = useRow('review_entries', reviewId(span, at));
-  const list = QUESTIONS[span];
   const answers = row?.answers ?? {};
+  const list = questionsFor(span, answers);
   const begun = list.some((q) => answers[q.id]);
   const page = pageOf(row);
   const fill = () => {

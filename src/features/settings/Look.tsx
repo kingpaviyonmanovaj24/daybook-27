@@ -141,6 +141,9 @@ export function Look({ i }: { i: number }) {
         />
       </div>
       <div className="mt-6 border-t pt-3.5">
+        <Row label="Show the climb" about="Whenever you finish a task or a habit, step over to the mountain for a moment and come straight back.">
+          <Switch checked={s.showClimb} onChange={(showClimb) => saveSettings({ showClimb })} label="Show the climb" />
+        </Row>
         <Row label="Less movement" about="Pages, cards and the climber change without gliding. If your device already asks for this, Daybook listens.">
           <Switch checked={s.calm} onChange={(calm) => saveSettings({ calm })} label="Less movement" />
         </Row>

@@ -9,6 +9,9 @@ import { openCenter } from '../features/reminders/Center';
 import { openCapture } from '../features/capture/capture';
 import { openSearch } from '../features/search/search';
 import type { Phase } from '../data/types';
+import { SYNC_ICON, syncWords } from '../features/settings/Devices';
+import { syncNow } from '../sync/account';
+import { useSync } from '../sync/state';
 import { Menu, Tip } from '../ui/overlay';
 import { cn } from '../ui/cn';
 
@@ -43,6 +46,7 @@ export function TopBar() {
     <div className="pointer-events-none sticky top-0 z-20 -mb-12 flex h-[3.75rem] items-center justify-end gap-2">
       <div className={cn('glass flex h-11 items-center gap-0.5 rounded-[15px] px-1 transition-transform duration-300 ease-out-soft focus-within:translate-y-0', aside ? 'pointer-events-none -translate-y-[4.4rem]' : 'pointer-events-auto')}>
         <SaveNotice />
+        <SyncNotice />
         <RunningTimer />
         <Tip label="Search (Ctrl K)">
           <button type="button" aria-label="Search your diary" onClick={openSearch} className={BTN}>
@@ -114,6 +118,30 @@ function SaveNotice() {
       <button type="button" onClick={() => void retrySave()} className="flex h-9 items-center gap-2 rounded-[11px] bg-danger/14 px-3 text-[0.84rem] text-danger">
         <CloudAlert size={16} aria-hidden /> Not saved. Try again
       </button>
+    </Tip>
+  );
+}
+
+/** Whether the other devices know what this one knows. Only there once an account is connected. */
+function SyncNotice() {
+  const s = useSync();
+  if (s.status === 'off') return null;
+  const Icon = SYNC_ICON[s.status];
+  const words = syncWords(s);
+  if (s.status === 'failed')
+    return (
+      <Tip label={`${s.error ?? 'The account could not be reached.'} Your changes are safe on this device.`}>
+        <button type="button" onClick={() => void syncNow().catch(() => undefined)} className="flex h-9 items-center gap-2 rounded-[11px] bg-danger/14 px-3 text-[0.84rem] text-danger">
+          <Icon size={16} aria-hidden /> <span className="max-sm:sr-only">Sync failed.</span> Retry
+        </button>
+      </Tip>
+    );
+  return (
+    <Tip label={words}>
+      <Link to="/settings#devices" aria-label={words} className={BTN}>
+        <Icon size={17} strokeWidth={1.7} className={cn(s.status === 'syncing' && 'animate-spin [animation-duration:1.6s]')} />
+        {s.status === 'offline' && s.waiting > 0 && <span className="absolute top-1 right-1 size-2 rounded-full bg-accent" />}
+      </Link>
     </Tip>
   );
 }

@@ -1,12 +1,13 @@
 import { Maximize2, Minimize2, Pause, Play, RotateCcw, SkipForward, SlidersHorizontal, Volume2 } from 'lucide-react';
-import { useEffect } from 'react';
-import { SunArc } from './Arc';
+import { useEffect, useState } from 'react';
+import { SessionDial } from './Dial';
 import { FocusHistory, FocusNumbers } from './FocusHistory';
 import { LinkPicker } from './LinkPicker';
 import { countdown, elapsedMinutes, leftOf, MODE_LABEL, pauseTimer, refreshLength, resetTimer, setLink, setMode, startTimer, useTimer, type Mode } from './timer';
 import { NotifyRow } from '../reminders/NotifyRow';
 import { setRoom, useRoom } from '../../app/room';
 import { chime } from '../../lib/alerts';
+import { onCheer } from '../../lib/cheer';
 import { instant, local, useClock } from '../../lib/clock';
 import { clockTime } from '../../lib/dates';
 import { saveSettings, settings, useSettings } from '../../data/store';
@@ -68,6 +69,8 @@ function Dial() {
   const left = leftOf(t);
   const text = countdown(left);
   const running = t.status === 'running';
+  const [finished, setFinished] = useState(0);
+  useEffect(() => onCheer((c) => c.kind === 'focus' && setFinished((n) => n + 1)), []);
   useEffect(() => {
     document.title = `${t.status === 'idle' ? 'Focus' : `${text} ${MODE_LABEL[t.mode]}`} \u00b7 DAYBOOK 2027`;
   }, [text, t.status, t.mode]);
@@ -96,19 +99,30 @@ function Dial() {
         </div>
       </div>
 
-      <div className="relative mx-auto mt-4 max-w-[56rem]">
-        <SunArc value={t.length ? 1 - left / t.length : 0} tint={TINT[t.mode]} still={t.status === 'paused'} />
-        <div className="absolute inset-x-0 bottom-[17%] text-center">
-          <p role="timer" aria-label={`${text} left`} className={cn('t-figure text-[clamp(3.6rem,15vw,9.4rem)] leading-[0.95] font-light transition-opacity duration-500', t.status === 'paused' && 'opacity-55')}>
+      <div className="mt-5">
+        <SessionDial
+          read={() => {
+            const now = useTimer.getState();
+            return now.length ? 1 - leftOf(now) / now.length : 0;
+          }}
+          running={running}
+          still={t.status === 'paused'}
+          tint={TINT[t.mode]}
+          done={finished}
+          above={<span className="font-serif text-[clamp(0.95rem,4vw,1.1rem)] text-ink-2 italic">{MODE_LABEL[t.mode]}</span>}
+          below={
+            <span className="block text-[clamp(0.8rem,3.4vw,0.95rem)] leading-snug text-ink-2" aria-live="polite">
+              {state}
+            </span>
+          }
+        >
+          <p role="timer" aria-label={`${text} left`} className={cn('t-figure leading-none font-light transition-opacity duration-500', text.length > 5 ? 'text-[clamp(2.4rem,13vw,3.7rem)]' : 'text-[clamp(3.2rem,17.5vw,5.2rem)]', t.status === 'paused' && 'opacity-55')}>
             {text}
           </p>
-        </div>
+        </SessionDial>
       </div>
-      <p className="mt-1 text-center font-serif text-[1.08rem] text-ink-2 italic" aria-live="polite">
-        {state}
-      </p>
 
-      <div className="mt-5 flex flex-col items-center gap-6">
+      <div className="mt-7 flex flex-col items-center gap-6">
         {t.mode === 'focus' && <LinkPicker value={t.link} onChange={setLink} />}
         <div className="flex items-center gap-3">
           <IconButton icon={RotateCcw} label="Reset" disabled={t.status === 'idle'} onClick={() => void settle()} />

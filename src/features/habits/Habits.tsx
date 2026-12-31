@@ -104,14 +104,14 @@ function Summary({ diary, habits }: { diary: Diary; habits: Habit[] }) {
     let best: { habit: Habit; run: number; unit: string } | null = null;
     for (const h of habits) {
       const days = diary.habitDays(h.id);
-      const r = habitRate(h, days, addDays(today, -29), today, today, s.habitsCountSkips);
-      kept += Math.min(r.done, r.scheduled || r.done);
-      due += Math.max(r.scheduled, r.scheduled ? 0 : r.done);
+      const r = habitRate(h, days, addDays(today, -29), today, today, s);
+      kept += r.done;
+      due += r.scheduled;
       const run = streakOf(h, days, today, s.weekStart);
       if (run.current > (best?.run ?? 0)) best = { habit: h, run: run.current, unit: run.unit };
     }
     return { rate: due ? kept / due : null, done: kept, scheduled: due, lead: best as { habit: Habit; run: number; unit: string } | null, count: habits.filter((h) => !pausedOn(h, today)).length };
-  }, [diary, habits, today, s.habitsCountSkips, s.weekStart]);
+  }, [diary, habits, today, s]);
   return (
     <Panel title="Consistency" note="The last 30 days, across every habit" i={2}>
       <div className="flex flex-wrap items-center gap-x-8 gap-y-5">
@@ -181,7 +181,7 @@ function Week({ diary, habits, onOpen }: { diary: Diary; habits: Habit[]; onOpen
             {habits.map((h) => {
               const logs = diary.habitDays(h.id);
               const done = days.filter((d) => logs?.get(d)?.status === 'done').length;
-              const due = isFlexible(h) && h.frequency.kind === 'weekly' ? h.frequency.times : days.filter((d) => inYear(d) && scheduledOn(h, d) && logs?.get(d)?.status !== 'skipped').length;
+              const due = isFlexible(h) && h.frequency.kind === 'weekly' ? h.frequency.times : days.filter((d) => inYear(d) && scheduledOn(h, d) && !(s.skipsAreRest && logs?.get(d)?.status === 'skipped')).length;
               const name = (
                 <button type="button" onClick={() => onOpen(h.id)} className="flex w-full items-center gap-3 rounded-lg text-left transition hover:text-accent">
                   <HabitIcon name={h.icon} size={17} className="tint-ink shrink-0" />
@@ -239,7 +239,7 @@ function Week({ diary, habits, onOpen }: { diary: Diary; habits: Habit[]; onOpen
           </tbody>
         </table>
       </div>
-      <p className="t-note mt-3">A dash is a skipped day. Skips are counted {s.habitsCountSkips ? 'as planned days' : 'as rest, not as misses'}.</p>
+      <p className="t-note mt-3">A dash is a skipped day. {s.skipsAreRest ? 'Skips are rest here, and leave the percentages alone.' : 'It still counts as planned, but never as done.'}</p>
     </Panel>
   );
 }

@@ -2,6 +2,7 @@
 import { create } from 'zustand';
 import { chime, notify, primeAudio } from '../../lib/alerts';
 import { clock, instant, local, onTick } from '../../lib/clock';
+import { cheer } from '../../lib/cheer';
 import { isLeader } from '../../lib/leader';
 import { stamp } from '../../lib/dates';
 import { data, settings } from '../../data/store';
@@ -97,7 +98,8 @@ function finish(late: boolean) {
   set(fresh(next, next === 'focus' && t.mode === 'long' ? 0 : round, t.link));
   const text = focus ? `${duration(t.length / 60_000)} of focus, done` : 'Break over';
   const detail = late ? 'It finished while DAYBOOK was closed.' : focus ? (next === 'long' ? `Take ${s.pomodoro.long} minutes. You have earned them.` : `Take ${s.pomodoro.short} minutes away from the screen.`) : 'Ready when you are.';
-  toast(text, { kind: 'done', detail, life: 7000 });
+  if (focus && !late) cheer('focus', t.link.label, `${duration(t.length / 60_000)} ${t.link.label ? `on ${t.link.label}` : 'of focus'}. ${detail}`);
+  else toast(text, { kind: 'done', detail, life: 7000 });
   if (!late) {
     chime('done');
     void notify(text, detail, 'daybook-focus');

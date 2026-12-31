@@ -244,6 +244,7 @@ export function Tick({ checked, onChange, label, size = 22, tint, square, disabl
       className={cn('group/tick -m-2 grid shrink-0 place-items-center p-2 disabled:opacity-45', square ? 'rounded-[12px]' : 'rounded-full')}
     >
       <span
+        data-fresh={(checked && touched.current) || undefined}
         className={cn('grid place-items-center border-[1.5px] transition-colors duration-200', square ? 'rounded-[6px]' : 'rounded-full', checked && touched.current && 'animate-[settle_0.34s_ease-out]')}
         style={{ width: size, height: size, borderColor: checked ? color : 'color-mix(in oklab, var(--ink) 42%, transparent)', background: checked ? color : 'transparent' }}
       >

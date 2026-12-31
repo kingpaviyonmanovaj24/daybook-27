@@ -11,6 +11,9 @@ import { Button } from '../ui/button';
 import { cn, step, toTop } from '../ui/cn';
 import { Chip, Input } from '../ui/forms';
 import { HabitIcon } from '../ui/habitIcons';
+import { SignIn } from '../features/settings/Devices';
+import { cloud } from '../sync/config';
+import { Dialog } from '../ui/overlay';
 import { toast } from '../ui/toast';
 
 type Aim = 'placement' | 'own' | 'later';
@@ -57,7 +60,7 @@ export function Welcome() {
           <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={60} aria-label="Your name" placeholder="Your name" className="!h-12 font-serif text-[1.2rem]" />
           <p className="t-label mt-5 flex gap-3 leading-relaxed">
             <LockKeyhole size={17} strokeWidth={1.7} className="mt-0.5 shrink-0 text-accent" aria-hidden />
-            <span>What you write is kept in this browser, on this device. There is no account, and nothing is sent anywhere. Export a backup from Settings now and then.</span>
+            <span>What you write is kept in this browser, on this device. Nothing is sent anywhere unless you connect an account in Settings. Save a backup now and then.</span>
           </p>
         </>
       ),
@@ -160,8 +163,29 @@ export function Welcome() {
           </Button>
         </div>
       </form>
-      {page === 0 && <BringBack />}
+      {page === 0 && (
+        <div className="grid gap-2">
+          {cloud && <ComeIn />}
+          <BringBack />
+        </div>
+      )}
     </main>
+  );
+}
+
+/** On a second device: the diary is already in the account, and opens by itself once it has arrived. */
+function ComeIn() {
+  const [open, setOpen] = useState(false);
+  return (
+    <p className="rise text-[0.9rem] text-sky-ink-2" style={step(4)}>
+      Using Daybook on another device?{' '}
+      <button type="button" onClick={() => setOpen(true)} className="rounded-sm text-sky-ink underline decoration-current/50 underline-offset-4 hover:decoration-current">
+        Sign in to your account
+      </button>
+      <Dialog open={open} onOpenChange={setOpen} title="Bring your diary here" description="The same account, the same diary." size="sm">
+        <SignIn onDone={() => setOpen(false)} />
+      </Dialog>
+    </p>
   );
 }
 

@@ -1,10 +1,11 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { memo, useMemo } from 'react';
+import { memo, useMemo, type ReactNode } from 'react';
 import { rng } from './random';
 import { moonPath, moonPhase } from './moon';
 import { sceneUrl, toneOf, useLook, type Mode } from './look';
 import { spotAt, trailPath } from './trail';
 import { Climber } from './Climber';
+import { isHeld, useStage } from './stage';
 import { useDiary } from '../logic/diary';
 import { dayJourney, yearJourney } from '../logic/journey';
 import { useClock } from '../lib/clock';
@@ -17,10 +18,16 @@ export function Scene() {
   const today = diary.today;
   const journey = useMemo(() => (mode === 'day' ? dayJourney(diary, today) : yearJourney(diary)), [diary, today, mode]);
   const dark = toneOf(phase) === 'dark';
-  const p = journey.progress;
+  // while a page is still in front of it, the climber waits where they were
+  const from = useStage((s) => (isHeld(s) && s.mode === mode ? s.from : null));
+  const p = from ?? journey.progress;
+  const flags = useMemo(() => (from === null ? journey.flags : journey.flags.filter((f) => f.at <= from + 1e-6)), [journey, from]);
+  // on a trip to the mountain, come closer to where the climber is going
+  const near = useStage((s) => s.phase === 'lift' || s.phase === 'play');
+  const there = spotAt(mode, journey.progress);
   return (
     <div className="scene" data-quiet={quiet || undefined} aria-hidden>
-      <div className="stage">
+      <div className="stage stage-live" data-near={near || undefined} style={{ transformOrigin: `${(there.x / 16).toFixed(2)}% ${(there.y / 9 - 2).toFixed(2)}%` }}>
         <div className="stage-sky" />
         <Heavens phase={phase} live={!quiet} />
         {/* first light gathers behind the summit as the climb goes on */}
@@ -29,7 +36,7 @@ export function Scene() {
           <motion.img key={mode} src={sceneUrl(mode, phase)} alt="" className="stage-image" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 1.1, ease: 'easeInOut' }} />
         </AnimatePresence>
         <Mist progress={p} />
-        <Path key={mode} mode={mode} progress={p} flags={journey.flags} dark={dark} live={!quiet} />
+        <Path key={mode} mode={mode} progress={p} flags={flags} dark={dark} live={!quiet} />
       </div>
       <div className="scene-veil" />
       <div className="scene-wash" />
@@ -38,7 +45,7 @@ export function Scene() {
 }
 
 /** The landscape alone, in the light of another hour. `lift` brings the sun or the moon up behind the mountain. */
-export function Vista({ mode, phase, lift, moonless }: { mode: Mode; phase: Phase; lift?: { delay: number; duration: number }; moonless?: boolean }) {
+export function Vista({ mode, phase, lift, moonless, children }: { mode: Mode; phase: Phase; lift?: { delay: number; duration: number }; moonless?: boolean; children?: ReactNode }) {
   return (
     <div className="scene lit" data-phase={phase} data-tone={toneOf(phase)} style={{ position: 'absolute', zIndex: 0 }} aria-hidden>
       <div className="stage">
@@ -47,6 +54,7 @@ export function Vista({ mode, phase, lift, moonless }: { mode: Mode; phase: Phas
           <Heavens phase={phase} live={false} moonless={moonless} />
         </motion.div>
         <img src={sceneUrl(mode, phase)} alt="" className="stage-image" />
+        {children}
       </div>
       <div className="scene-veil" />
     </div>

@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { closeCapture } from './capture';
 import { Form, REMIND, TitleInput, type RemindId } from './parts';
-import { blankTask, deleteTask } from '../../logic/actions';
+import { blankTask, deleteTask, replanned } from '../../logic/actions';
 import { readDiary, useDiary } from '../../logic/diary';
 import { milestonesOf } from '../../logic/goals';
-import { put, removeAll, rows, data, type Draft } from '../../data/store';
+import { put, removeAll, rows, data, write, type Draft } from '../../data/store';
 import { CATEGORIES, PRIORITIES } from '../../data/constants';
 import { useToday } from '../../lib/clock';
 import { mediumDate, inWords, toMinutes, type DateKey } from '../../lib/dates';
@@ -35,7 +35,9 @@ export function TaskForm({ editing, preset }: { editing: Task | null; preset: Pa
     const clean: Draft<'tasks'> = { ...t, title: t.title.trim(), end: t.start ? t.end : null };
     // a repeating task keeps its ticks per day, never on itself
     if (clean.repeat) Object.assign(clean, { done: false, completedAt: null });
-    put('tasks', clean);
+    // another day on an existing task is a move, and the old day remembers it
+    if (editing && !clean.repeat && !editing.repeat && clean.date !== editing.date) write([{ table: 'tasks', put: [replanned(editing, clean.date, clean)] }]);
+    else put('tasks', clean);
     if (editing?.repeat && !clean.repeat) {
       const ids = rows<'task_occurrences'>(data().task_occurrences).filter((o) => o.taskId === editing.id).map((o) => o.id);
       if (ids.length) removeAll([{ table: 'task_occurrences', ids }]);
@@ -47,7 +49,7 @@ export function TaskForm({ editing, preset }: { editing: Task | null; preset: Pa
   const drop = async () => {
     if (!editing) return;
     if (!(await ask({ title: editing.repeat ? 'Delete this repeating task?' : 'Delete this task?', body: editing.repeat ? 'Every day of it goes, including the ones already done.' : editing.title, confirm: 'Delete', danger: true }))) return;
-    const item = readDiary().tasksOn(editing.date).find((x) => x.task.id === editing.id) ?? { key: editing.id, task: editing, date: editing.date, done: editing.done, completedAt: null, repeats: !!editing.repeat };
+    const item = readDiary().tasksOn(editing.date).find((x) => x.task.id === editing.id) ?? { key: editing.id, task: editing, date: editing.date, done: editing.done, completedAt: null, skipped: false, repeats: !!editing.repeat };
     const undo = deleteTask(item, 'all');
     closeCapture();
     toastUndo('Task deleted', undo);

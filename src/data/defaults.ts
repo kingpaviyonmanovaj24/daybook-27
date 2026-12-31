@@ -27,6 +27,7 @@ export const defaultSettings = (): Omit<Settings, 'createdAt' | 'updatedAt'> => 
   ...regional(),
   sounds: true,
   calm: false,
+  showClimb: true,
   browserNotifications: false,
   waterTarget: null,
   waterSizes: [150, 250, 500],
@@ -37,7 +38,7 @@ export const defaultSettings = (): Omit<Settings, 'createdAt' | 'updatedAt'> => 
   studyTarget: 120,
   weeklyStudyTarget: 600,
   weeklyProblemTarget: 10,
-  habitsCountSkips: false,
+  skipsAreRest: false,
   journalStart: 'free',
   journalLines: true,
   hidePreviews: false,
@@ -58,6 +59,8 @@ export const defaultSettings = (): Omit<Settings, 'createdAt' | 'updatedAt'> => 
     wake: { on: false, time: '07:00' },
     journal: { on: false, time: '21:30' },
     wrapUp: { on: false, time: '20:00' },
+    tasks: { on: true, lead: 10 },
+    overdue: { on: true, after: 15 },
   },
   score: { weights: { tasks: 35, habits: 25, focus: 15, health: 10, placement: 10, journal: 5 }, levels: [25, 50, 75] },
   pomodoro: { focus: 25, short: 5, long: 15, cycle: 4, autoBreak: false },
@@ -149,6 +152,7 @@ export function syllabusTopics(): Omit<Topic, 'createdAt' | 'updatedAt'>[] {
       projectIds: [],
       custom: false,
       order,
+      completedOn: null,
     })),
   );
 }

@@ -1,6 +1,7 @@
 import { Check, Plus, Timer, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import { clock } from '../../lib/clock';
 import { Out, REVISE_AFTER, statusOptions } from './parts';
 import { addProblem, ProblemRow } from './Problems';
 import { setLink } from '../focus/timer';
@@ -60,7 +61,7 @@ function TopicDetail({ topic: t, onClose }: { topic: Topic; onClose: () => void 
           label="Status"
           options={statusOptions}
           onChange={(status) => {
-            save({ status });
+            save({ status, completedOn: status === 'solid' ? clock().today : null });
             if (status === 'solid') toast(`${t.name} completed`, { kind: 'milestone', detail: 'It counts in full towards your preparation.' });
           }}
         />

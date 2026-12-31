@@ -47,7 +47,8 @@ export function dayJourney(diary: Diary, date: DateKey): Journey {
   const day = diary.day(date);
   const points: Waypoint[] = [
     ...day.tasks.map((t) => ({ id: t.key, title: t.task.title, kind: 'Task', value: t.done ? 1 : 0, done: t.done, date, to: `/today/${date}` })),
-    ...day.habits.filter((h) => h.status === 'done' || (h.status === 'open' && !h.flexible)).map((h) => ({ id: h.habit.id, title: h.habit.name, kind: 'Habit', value: h.status === 'done' ? 1 : 0, done: h.status === 'done', date, to: '/habits' })),
+    // flexible habits and rest are not steps until they are done; anything else planned for the day is
+    ...day.habits.filter((h) => h.status === 'done' || (!h.flexible && !(h.status === 'skipped' && diary.settings.skipsAreRest))).map((h) => ({ id: h.habit.id, title: h.habit.name, kind: 'Habit', value: h.status === 'done' ? 1 : 0, done: h.status === 'done', date, to: '/habits' })),
     ...rows<'goals'>(diary.t.goals).filter((g) => g.horizon === 'daily' && g.targetDate === date && g.status !== 'archived').map((g) => {
       const { value } = goalProgress(diary, g);
       return { id: g.id, title: g.title, kind: 'Daily goal', value, done: value >= 1, date, to: `/goals/${g.id}` };

@@ -1,6 +1,7 @@
 import { ArrowRight, CornerDownLeft, Ellipsis, ListPlus, MapPin, Pencil, Trash2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import { GUTTER, TaskRow } from './TaskRow';
 import { createNew, edit } from '../capture/capture';
 import { readQuickText } from '../../logic/quickText';
@@ -10,7 +11,7 @@ import type { Day, Diary, TaskOn } from '../../logic/diary';
 import { put, useSettings } from '../../data/store';
 import { CATEGORY, EVENT_KIND, PRIORITY, SUBJECT } from '../../data/constants';
 import { useClock } from '../../lib/clock';
-import { addDays, clockTime, duration, fromMinutes, toMinutes, type DateKey } from '../../lib/dates';
+import { addDays, clockTime, duration, fromMinutes, mediumDate, toMinutes, type DateKey } from '../../lib/dates';
 import type { CalendarEvent, StudySession } from '../../data/types';
 import { Button, IconButton } from '../../ui/button';
 import { Empty, Fold, Panel, Tag } from '../../ui/display';
@@ -25,7 +26,7 @@ type Slot = { at: string; end: string | null; key: string } & ({ kind: 'task'; t
 export function Agenda({ day, isToday, diary }: { day: Day; isToday: boolean; diary: Diary }) {
   const time = useClock((c) => c.time);
   const overdue = isToday ? diary.overdue() : [];
-  const { timed, anytime, finished, allDay } = useMemo(() => {
+  const { timed, anytime, finished, skipped, allDay } = useMemo(() => {
     const slots: Slot[] = [
       ...day.tasks.filter((t) => t.task.start).map((t): Slot => ({ kind: 'task', at: t.task.start!, end: t.task.end, key: t.key, task: t })),
       ...day.events.filter((e) => e.start).map((e): Slot => ({ kind: 'event', at: e.start!, end: e.end, key: e.id, event: e })),
@@ -34,8 +35,9 @@ export function Agenda({ day, isToday, diary }: { day: Day; isToday: boolean; di
     const loose = day.tasks.filter((t) => !t.task.start);
     return {
       timed: slots,
-      anytime: loose.filter((t) => !t.done).sort((a, b) => PRIORITY[b.task.priority].rank - PRIORITY[a.task.priority].rank || a.task.order - b.task.order),
+      anytime: loose.filter((t) => !t.done && !t.skipped).sort((a, b) => PRIORITY[b.task.priority].rank - PRIORITY[a.task.priority].rank || a.task.order - b.task.order),
       finished: loose.filter((t) => t.done),
+      skipped: loose.filter((t) => t.skipped),
       allDay: day.events.filter((e) => !e.start),
     };
   }, [day]);
@@ -114,12 +116,39 @@ export function Agenda({ day, isToday, diary }: { day: Day; isToday: boolean; di
         </div>
       )}
 
-      {nothing && !overdue.length && (
+      {(skipped.length > 0 || day.moved.length > 0) && (
+        <div className="mt-4 border-t pt-3">
+          <Fold summary={[skipped.length > 0 && `${skipped.length} skipped`, day.moved.length > 0 && `${day.moved.length} moved to another day`].filter(Boolean).join(', ')} open={!isToday}>
+            <Rows items={skipped} />
+            <MovedOn list={day.moved} />
+          </Fold>
+        </div>
+      )}
+
+      {nothing && !overdue.length && !day.moved.length && (
         <Empty title={isToday ? 'An open day' : 'Nothing planned yet'}>
           {isToday ? 'Write the first thing you want to do. Try \u201c7pm Revise graphs #placement\u201d.' : 'Add something above and it will be here when the day comes.'}
         </Empty>
       )}
     </Panel>
+  );
+}
+
+/** What this day once held. The tasks live on under their new dates. */
+export function MovedOn({ list }: { list: Day['moved'] }) {
+  if (!list.length) return null;
+  return (
+    <ul>
+      {list.map(({ task }) => (
+        <li key={task.id} className="flex items-baseline gap-3 py-1.5 text-[0.93rem] text-ink-2">
+          <ArrowRight size={14} className="shrink-0 translate-y-0.5 text-ink-3" aria-hidden />
+          <span className="min-w-0 flex-1">{task.title}</span>
+          <Link to={`/today/${task.date}`} className="t-note shrink-0 rounded-sm underline decoration-line underline-offset-4 hover:decoration-accent">
+            {task.done ? 'done' : 'now'} {mediumDate(task.date)}
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 

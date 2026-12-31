@@ -8,7 +8,8 @@ import { LAYERS, type Layer } from './marks';
 import { MonthView } from './MonthView';
 import { TimeGrid, WeekList } from './TimeGrid';
 import { YearView } from './YearView';
-import { patch, rows } from '../../data/store';
+import { setEventDone } from '../../logic/actions';
+import { rows } from '../../data/store';
 import { useDiary, type Diary } from '../../logic/diary';
 import { addDays, addMonths, clampToYear, dayNumber, daysAway, daysInMonth, fullDate, inYear, isDateKey, mediumDate, monthName, monthOf, MONTHS, plainDate, weekNumber, weekOf, YEAR, type DateKey } from '../../lib/dates';
 import { Button, IconButton } from '../../ui/button';
@@ -180,7 +181,7 @@ function Deadlines({ diary }: { diary: Diary }) {
   const list = useMemo(() => {
     const { t } = diary;
     const out: Due[] = [];
-    for (const e of rows<'calendar_events'>(t.calendar_events)) if (e.kind === 'deadline' && !e.done) out.push({ id: e.id, title: e.title, date: e.date, detail: 'Deadline', to: `/calendar?view=day&date=${e.date}`, done: (done) => void patch('calendar_events', e.id, { done }) });
+    for (const e of rows<'calendar_events'>(t.calendar_events)) if (e.kind === 'deadline' && !e.done) out.push({ id: e.id, title: e.title, date: e.date, detail: 'Deadline', to: `/calendar?view=day&date=${e.date}`, done: (done) => setEventDone(e, done) });
     for (const g of rows<'goals'>(t.goals)) if (g.status === 'active') out.push({ id: g.id, title: g.title, date: g.targetDate, detail: 'Goal', to: `/goals/${g.id}` });
     for (const m of rows<'goal_milestones'>(t.goal_milestones)) if (!m.done && m.dueDate && t.goals[m.goalId]?.status === 'active') out.push({ id: m.id, title: m.title, date: m.dueDate, detail: 'Milestone', to: `/goals/${m.goalId}` });
     return out.sort((a, b) => (a.date < b.date ? -1 : 1));

@@ -4,7 +4,7 @@ import type { Layer } from './marks';
 import { createNew, edit } from '../capture/capture';
 import { StudyRow } from '../today/Agenda';
 import { TaskRow } from '../today/TaskRow';
-import { finishStudy, setTaskDone } from '../../logic/actions';
+import { finishStudy, moveTask, setTaskDone } from '../../logic/actions';
 import { studyName } from '../../logic/placement';
 import type { Diary } from '../../logic/diary';
 import { patch, useSettings } from '../../data/store';
@@ -43,10 +43,7 @@ function blocksOf(diary: Diary, date: DateKey, shown: ReadonlySet<Layer>): Block
     const from = toMinutes(task.start);
     out.push({
       key: t.key, title: task.title, from, to: task.end ? toMinutes(task.end) : from + 45, tint: CATEGORY[task.category].tint, done: t.done, open: () => edit('task', task), tick: (v) => setTaskDone(t, v),
-      move: t.repeats ? undefined : (d, at) => {
-        patch('tasks', task.id, { date: d, ...shift(at, task.start!, task.end) });
-        return () => void patch('tasks', task.id, { date: task.date, start: task.start, end: task.end });
-      },
+      move: t.repeats ? undefined : (d, at) => moveTask(t, d, shift(at, task.start!, task.end)),
     });
   }
   if (shown.has('events'))

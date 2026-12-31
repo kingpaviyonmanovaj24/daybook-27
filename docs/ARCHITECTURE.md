@@ -33,6 +33,7 @@ Finishing a task therefore moves the ring on *Today*, the climber, the calendar 
 | `scene/` | The landscape, the sky, the climber | `logic`, `data`, `lib` |
 | `ui/` | Controls, panels, dialogs, charts. They take values and know no rules | `lib`, and `data` for photos and preferences |
 | `features/` | One folder for each page or tool | all of the above |
+| `sync/` | The account: signing in, merging, sending and fetching | `data`, `lib`, `logic` |
 | `app/` | Shell, navigation, routes, welcome | all of the above |
 
 `logic/` contains no interface and is where most tests point.
@@ -62,14 +63,14 @@ Chart colours are chosen to stay apart for colour-blind readers and belong to a 
 - Changes appear at once and are saved in the same moment. If the browser refuses, they stay queued, the top bar says so and offers to try again, and leaving the page asks first.
 - Photos are made smaller before they are kept, and photos nothing refers to any more are swept away later.
 - A backup is checked record by record before anything in the diary is touched, then replaces it in one transaction.
-- `data/schema.ts` defines all 30 tables with Zod. Types, backup checks and the SQL below all come from it.
+- `data/schema.ts` defines all 32 tables with Zod. Types, backup checks and the SQL below all come from it.
 
 | Suggested in the brief | Here |
 | --- | --- |
-| `users` | The signed-in user, once accounts exist. Until then the profile is in `user_settings` |
-| `daily_activity_summaries` | Not stored. `logic/diary.ts` works it out, so it cannot contradict the records |
+| `users` | The signed-in user in Supabase Auth. The profile is in `user_settings` |
+| `daily_activity_summaries` | `daily_reports`, for finished days. A day's figures are still worked out by `logic/diary.ts`, so they cannot contradict the records |
 | Everything else | A table of the same name |
-| Added | `task_occurrences`, `reminder_log`, `day_notes`, `memories`, `interview_questions`, `mock_interviews` |
+| Added | `task_occurrences`, `reminder_log`, `day_notes`, `memories`, `interview_questions`, `mock_interviews`, `monthly_reviews` |
 
 To add a field: put it in `schema.ts`, give old records a default (settings do this in `withDefaults`), and run `npm run schema`. To add a table, also list it in `STORES` and raise `VERSION` in `indexeddb.ts`.
 
@@ -77,81 +78,45 @@ To add a field: put it in `schema.ts`, give old records a default (settings do t
 
 The build writes a service worker (`src/offline/sw.js`) that keeps the app's own files. Pages are fetched fresh when possible and taken from the kept copy otherwise. The diary never passes through it.
 
-## Connecting Supabase later
+## Accounts and syncing
 
-Daybook has no accounts today. **Nothing below is switched on.** What exists is the database definition, `supabase/schema.sql`: every table, checks taken from the same record definitions, row level security that lets only the owner in, a private bucket for photos, and a trigger that keeps a late write from replacing a newer one.
+How to set it up is in [SYNC.md](SYNC.md). Without the two values in `.env.local` nothing of it is loaded.
 
-1. Create a Supabase project and run `supabase/schema.sql` in its SQL editor.
-2. `npm install @supabase/supabase-js`, and put the project address and the *publishable* key in `.env.local`. Never the secret key.
-3. Add a sign-in screen (Supabase Auth: email link, or a provider).
-4. Add the adapter below as `src/data/supabase.ts`, and in `src/main.tsx` open the diary with it once someone is signed in.
-5. Bring an existing diary over by saving a backup and restoring it after signing in.
+```
+ this device                                              the account (Supabase)
 
-No page, rule or component changes. This adapter is a starting point: it was run with the real client library against the generated schema in a local Postgres, not against a live project.
-
-```ts
-import type { SupabaseClient } from '@supabase/supabase-js';
-import type { DataAdapter, Snapshot, Write } from './adapter';
-import { STORES } from './indexeddb';
-import type { Row, TableName } from './types';
-
-type Loose = Record<string, unknown>;
-const snake = (s: string) => s.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
-const camel = (s: string) => s.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
-const renamed = (row: object, by: (s: string) => string): Loose => Object.fromEntries(Object.entries(row).map(([k, v]) => [by(k), v]));
-
-/** The journal lock belongs to one device and never leaves it. */
-const up = (row: object) => renamed(Object.fromEntries(Object.entries(row).filter(([k]) => k !== 'journalLock')), snake);
-function down(row: object) {
-  const { userId: _owner, ...rest } = renamed(row, camel);
-  const iso = (v: unknown) => new Date(v as string).toISOString();
-  return { ...rest, createdAt: iso(rest.createdAt), updatedAt: iso(rest.updatedAt) } as unknown as Row<TableName>;
-}
-function must<T>({ data, error }: { data: T; error: { message: string } | null }): T {
-  if (error) throw new Error(error.message);
-  return data;
-}
-
-export async function supabaseAdapter(client: SupabaseClient, page = 1000): Promise<DataAdapter> {
-  const { data: { user } } = await client.auth.getUser();
-  if (!user) throw new Error('Sign in first.');
-  const photos = client.storage.from('photos');
-  const at = (id: string) => `${user.id}/${id}`;
-
-  const all = async (table: TableName) => {
-    const rows: Row<TableName>[] = [];
-    for (let from = 0; ; from += page) {
-      const some = must(await client.from(table).select('*').order('id').range(from, from + page - 1)) ?? [];
-      rows.push(...some.map(down));
-      if (some.length < page) return rows;
-    }
-  };
-  // One request for each table. Every write can be repeated safely, and the store repeats the batch if one fails.
-  const commit = async (writes: Write[]) => {
-    for (const { table, put = [], remove = [] } of writes) {
-      for (let i = 0; i < put.length; i += page) must(await client.from(table).upsert(put.slice(i, i + page).map(up), { onConflict: 'user_id,id' }));
-      for (let i = 0; i < remove.length; i += 100) must(await client.from(table).delete().in('id', remove.slice(i, i + 100)));
-    }
-  };
-  const putFile = async (id: string, file: Blob) => void must(await photos.upload(at(id), file, { contentType: file.type, upsert: true }));
-  const removeFiles = async (ids: string[]) => void (ids.length && must(await photos.remove(ids.map(at))));
-
-  return {
-    load: async () => Object.fromEntries(await Promise.all(STORES.map(async (t) => [t, await all(t)]))) as Snapshot,
-    commit,
-    putFile,
-    getFile: async (id) => (await photos.download(at(id))).data ?? undefined,
-    removeFiles,
-    // Not one transaction, unlike the browser's database. If it stops half way, restore the same backup again.
-    replaceAll: async (snapshot, files) => {
-      const old = (await all('journal_media')).map((m) => m.id).filter((id) => !files.has(id));
-      for (const [id, file] of files) await putFile(id, file);
-      for (const t of STORES) must(await client.from(t).delete().neq('id', ''));
-      await commit(STORES.map((table) => ({ table, put: snapshot[table] as Row<TableName>[] | undefined })));
-      await removeFiles(old);
-    },
-  };
-}
+ data/store.ts  ->  data/indexeddb.ts                     one table per kind of record
+                      records + outbox, one transaction   removed_records   names of deleted records
+                         |          ^                     sync_marks        when each table last changed
+                         v          |                          |
+                    sync/engine.ts: fetch news, merge, send  <-+  Realtime listens to sync_marks only
 ```
 
-Used alone, this needs a connection to open the diary. To keep it instant and usable offline, let the browser's database stay the local copy and have this one follow it: compare `updated_at`, let `keep_newest` settle conflicts, and record removals so that they travel too.
+- **The browser's database stays the diary.** Screens never wait for the network. `Ledger` in `data/adapter.ts` is what syncing adds to it.
+- **The outbox** lists each changed record with the version the account last knew (`base`). It is written in the same transaction as the change, so closing the tab, a crash or a week offline loses nothing. An entry leaves only when the account confirms it, and stays if the record changed again meanwhile.
+- **A round** always fetches before it sends. News that meets a waiting change goes through `sync/merge.ts`, a pure function that compares both versions with `base`. Either device merging gives the same result.
+- **The account defends itself**: a trigger refuses a version older than the one it has, or older than a deletion. A refused record is fetched, merged and sent again.
+- **No duplicates**, because records keep their ids everywhere, and records that exist once a day or once a month are named after it (`mood:2027-03-14`, `report:2027-03-14`, `month:2027-03`).
+- **With several tabs** only the leading one syncs (`lib/leader.ts`).
+- Settings that belong to one device are listed in `sync/rows.ts`.
+
+After changing `schema.ts`, run `npm run schema`. The file creates a new database; an existing project needs the matching `alter table` by hand.
+
+## What writes itself
+
+- `features/review/keeper.ts` runs when the diary opens and when midnight passes while it is open. For every finished day without a report, and every finished month without a review, `logic/report.ts` and `logic/month.ts` write one. The date is the id, so running it again changes nothing. With an account it first waits for the other devices' news.
+- **A daily report** keeps the tasks as they stood and the water target of that day. Everything else is read from the records, so a correction shows at once.
+- **A monthly review** is kept as it was written. If records of that month change later, the page says so and offers to take them in.
+- Null in a review means nothing was recorded. It is shown as a dash, never as zero.
+
+## Task states
+
+`logic/tasks.ts` works them out: completed and skipped are recorded by a person, overdue follows from the time, everything else is pending. A moved task stays the same record and lists its earlier days in `moves`; those days still show it, and count it as planned if it was moved after they ended.
+
+## Percentages of habits
+
+Every one comes from `habitRate` in `logic/habits.ts`: completed scheduled habits out of all scheduled habits. Today counts from its morning. A skip is planned but not done, unless *Treat skipped habits as rest* is on. A habit for a number of times a week asks each week for that number.
+
+## Celebrations
+
+Actions ring `lib/cheer.ts` only when something really changes from open to finished. The climber, the glass, the timer and the message host listen. What may happen once a day is noted in `day_notes.cheered`, so a reload or a second device does not repeat it. The words are in `data/cheers.ts`. When something finished moves the climber and the mountain is not in plain sight, `scene/stage.ts` lets the page sink away, shows the climb, and brings the page back as it was. The page stays mounted, so its scroll position and anything half written survive. With reduced motion only the words remain.

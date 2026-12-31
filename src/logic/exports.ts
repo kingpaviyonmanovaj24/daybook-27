@@ -96,10 +96,10 @@ export function sheets(diary: Diary): Entry[] {
       name: 'days.csv',
       data: csv(
         ['Date', 'Tasks planned', 'Tasks finished', 'Habits due', 'Habits kept', 'Water ml', 'Sleep minutes', 'Exercise minutes', 'Mood', 'Focus minutes', 'Study minutes', 'Problems solved', 'Journal words', 'Activity score'],
-        days.map((d) => [d.date, d.tasks.length, d.tasksDone, d.habitsDue, d.habitsDone, d.water || null, d.sleep?.minutes, d.moveMinutes || null, d.mood && MOOD[d.mood.mood].label, Math.round(d.focusMinutes) || null, d.studyMinutes || null, d.problems.filter((p) => p.status === 'solved').length || null, d.entries.reduce((n, e) => n + e.words, 0) || null, d.logged ? scoreDay(d, diary.settings).value : null]),
+        days.map((d) => [d.date, d.tasksPlanned, d.tasksDone, d.habitsDue, d.habitsDone, d.water || null, d.sleep?.minutes, d.moveMinutes || null, d.mood && MOOD[d.mood.mood].label, Math.round(d.focusMinutes) || null, d.studyMinutes || null, d.problems.filter((p) => p.status === 'solved').length || null, d.entries.reduce((n, e) => n + e.words, 0) || null, d.logged ? scoreDay(d, diary.settings).value : null]),
       ),
     },
-    { name: 'tasks.csv', data: csv(['Date', 'Task', 'Category', 'Priority', 'Start', 'End', 'Finished', 'Repeats', 'Goal', 'Notes'], byDate(rows<'tasks'>(t.tasks)).map((x) => [x.date, x.title, x.category, x.priority, x.start, x.end, x.done, !!x.repeat, goal(x.goalId), x.notes])) },
+    { name: 'tasks.csv', data: csv(['Date', 'Task', 'Category', 'Priority', 'Start', 'End', 'Finished', 'Skipped', 'First planned for', 'Repeats', 'Goal', 'Notes'], byDate(rows<'tasks'>(t.tasks)).map((x) => [x.date, x.title, x.category, x.priority, x.start, x.end, x.done, !!x.skippedAt, x.moves[0]?.date ?? null, !!x.repeat, goal(x.goalId), x.notes])) },
     { name: 'goals.csv', data: csv(['Goal', 'Area', 'Length', 'From', 'Until', 'Status', 'Reached on', 'Notes'], rows<'goals'>(t.goals).map((g) => [g.title, g.area, g.horizon, g.startDate, g.targetDate, g.status, g.completedOn, g.notes])) },
     { name: 'habits.csv', data: csv(['Date', 'Habit', 'Record'], byDate(rows<'habit_logs'>(t.habit_logs)).map((l) => [l.date, t.habits[l.habitId]?.name, l.status])) },
     { name: 'sleep.csv', data: csv(['Morning of', 'Asleep', 'Awake', 'Minutes', 'Quality 1 to 5', 'Notes'], byDate(rows<'sleep_logs'>(t.sleep_logs)).map((l) => [l.date, l.bedtime.replace('T', ' '), l.wake.replace('T', ' '), l.minutes, l.quality || null, l.notes])) },

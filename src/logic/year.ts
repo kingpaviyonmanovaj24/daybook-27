@@ -93,14 +93,18 @@ export function yearStats(diary: Diary, started = true): YearStats {
     const today = d.date === diary.today;
     if (d.logged) active += 1;
     if (d.note?.rest) rest += 1;
-    // what is still open today is not late yet
-    planned += today ? d.tasksDone + d.habitsDone : d.tasks.length + d.habitsDue;
-    finished += d.tasksDone + d.habitsDone;
+    planned += d.tasksPlanned;
+    finished += d.tasksDone;
     focusMinutes += d.focusMinutes;
     // a rest day neither adds to a run nor ends it
     if (d.logged) run += 1;
     else if (!d.note?.rest && !today) run = 0;
     best = Math.max(best, run);
+  }
+  if (started && days.length) {
+    const habits = diary.habitTotals(YEAR_DAYS[0]!, diary.today);
+    planned += habits.scheduled;
+    finished += habits.done;
   }
   const months = MONTHS.map((month) => {
     const list = started ? monthDays(month).filter((d) => d <= diary.today).map((d) => diary.day(d)) : [];

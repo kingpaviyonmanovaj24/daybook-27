@@ -113,12 +113,126 @@
 @keyframes bob {
   to { transform: translateY(-0.7px); }
 }
+
+/* The dance: pole away, arms up, a few light hops from foot to foot. Small for a task, longer for a milestone. */
+.climber-arms, .climber-sparks { opacity: 0; }
+.climber-sparks path { opacity: 0; }
+.climber[data-dance] .climber-pole { opacity: 0; }
+.climber[data-dance] .climber-arms, .climber[data-dance] .climber-sparks { opacity: 1; }
+.climber-pole, .climber-arms { transition: opacity 0.14s ease; }
+.climber[data-dance] {
+  --beat: 0.4s;
+  --beats: 4;
+}
+.climber[data-dance='big'] { --beats: 6; }
+.climber[data-dance='summit'] { --beat: 0.475s; --beats: 8; }
+.climber[data-dance] .climber-body { transform-box: fill-box; transform-origin: 50% 100%; animation: hop var(--beat) cubic-bezier(0.3, 0, 0.4, 1) var(--beats); }
+.climber[data-dance] .climber-top { transform-box: fill-box; transform-origin: 50% 100%; animation: sway calc(var(--beat) * 2) ease-in-out calc(var(--beats) / 2); }
+.climber[data-dance] .climber-leg-a { animation: kick calc(var(--beat) * 2) ease-in-out calc(var(--beats) / 2); }
+.climber[data-dance] .climber-leg-b { animation: kick calc(var(--beat) * 2) ease-in-out calc(var(--beats) / 2) reverse; }
+.climber[data-dance] .climber-shadow { transform-box: fill-box; transform-origin: 50% 50%; animation: shadow var(--beat) ease-in-out var(--beats); }
+.climber-arm { transform-box: fill-box; transform-origin: 0% 100%; }
+.climber-arm-b { transform-origin: 100% 100%; }
+.climber[data-dance] .climber-arm-a { animation: wave var(--beat) ease-in-out var(--beats) alternate; }
+.climber[data-dance] .climber-arm-b { animation: wave var(--beat) ease-in-out var(--beats) alternate-reverse; }
+.climber[data-dance] .climber-sparks path { animation: spark 1.05s ease-out both; }
+.climber[data-dance='big'] .climber-sparks path { animation-iteration-count: 2; }
+.climber[data-dance='summit'] .climber-sparks path { animation-iteration-count: 3; }
+@keyframes hop {
+  0%, 100% { transform: translateY(0) scale(1.03, 0.96); }
+  45% { transform: translateY(-5.5px) scale(0.98, 1.03); }
+}
+@keyframes sway {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-9deg); }
+  75% { transform: rotate(9deg); }
+}
+@keyframes kick {
+  0%, 50%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-24deg); }
+}
+@keyframes wave {
+  from { transform: rotate(-12deg); }
+  to { transform: rotate(16deg); }
+}
+@keyframes shadow {
+  45% { transform: scaleX(0.76); }
+}
+@keyframes spark {
+  0% { opacity: 0; translate: 0 6px; scale: 0.2; }
+  35% { opacity: 1; scale: 1; }
+  100% { opacity: 0; translate: var(--x) var(--y); scale: 0.4; }
+}
+
 @keyframes flutter {
   50% { transform: skewY(7deg) scaleX(0.92); }
 }
 .flag-new { animation: rise 0.7s var(--ease-out-soft) both; }
 .mist { transition: opacity 2.4s ease; }
 .camp { transition: opacity 1.6s ease; }
+
+/* The page sinks out of the way of the mountain and rises again. It moves rather than fades, so the glass keeps its blur. */
+.stage-page { transition: transform 0.48s var(--ease-out-soft), visibility 0s; }
+.stage-page[data-away] {
+  transform: translateY(100vh);
+  visibility: hidden;
+  transition: transform 0.6s cubic-bezier(0.5, 0, 0.75, 0.4), visibility 0s 0.6s;
+}
+.stage-live { transition: transform 0.6s var(--ease-out-soft); }
+.stage-live[data-near] { transform: scale(1.75); transition: transform 1.15s cubic-bezier(0.3, 0, 0.2, 1); }
+.mountain-words { animation: words-in 0.6s 0.25s var(--ease-out-soft) both; }
+@keyframes words-in {
+  from { transform: translateY(18px); opacity: 0; }
+}
+
+/* the focus timer: a round pane of glass, and a ring that opens outwards when a session is complete */
+.dial-glass {
+  background: radial-gradient(circle at 32% 24%, color-mix(in oklab, var(--solid) 72%, transparent), color-mix(in oklab, var(--solid) 26%, transparent) 62%);
+  box-shadow: inset 0 1px 0 0 color-mix(in oklab, white 45%, transparent), inset 0 0 0 1px var(--line), 0 26px 50px -34px var(--shade);
+}
+.dial-burst circle { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.dial-burst[data-on] circle { animation: open-out 1.3s ease-out both; }
+.dial-burst[data-on] circle + circle { animation-delay: 0.28s; }
+@keyframes open-out {
+  0% { opacity: 0.8; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.16); }
+}
+
+.summit-flag { transform-box: fill-box; transform-origin: 0 50%; animation: flutter 2.6s ease-in-out infinite; }
+
+/* the glass when the day's target is reached */
+.glass-ripple { transform-box: fill-box; transform-origin: center; animation: ripple 1.7s ease-out both; }
+.glass-drop { animation: float-up 2.2s ease-out both; }
+.glass-glow { animation: glow 2.6s ease-in-out both; }
+@keyframes float-up {
+  0% { transform: translateY(6px) scale(0.4); opacity: 0; }
+  25% { opacity: 0.95; }
+  100% { transform: translateY(-34px) scale(1); opacity: 0; }
+}
+@keyframes glow {
+  0%, 100% { opacity: 0; }
+  35% { opacity: 1; }
+}
+
+/* small pictures beside a kind word */
+.cheer-art .cheer-ripple { transform-box: fill-box; transform-origin: center; animation: ripple 1.5s ease-out 2 both; }
+.cheer-art .cheer-drop { transform-box: fill-box; transform-origin: 50% 0; animation: drip 0.7s cubic-bezier(0.3, 0, 0.3, 1.4) both; }
+.cheer-art .cheer-sprout { transform-box: fill-box; transform-origin: 50% 100%; animation: sprout 0.9s cubic-bezier(0.25, 0.9, 0.3, 1.25) both; }
+.cheer-art .cheer-ring { animation: draw 0.8s ease-out both; }
+.cheer-art .cheer-tick { animation: draw 0.35s 0.65s ease-out both; }
+@keyframes ripple {
+  from { transform: scale(0.4); opacity: 0.9; }
+  to { transform: scale(2); opacity: 0; }
+}
+@keyframes drip {
+  from { transform: translateY(-12px) scale(0.7); opacity: 0; }
+}
+@keyframes sprout {
+  from { transform: scale(0.1) rotate(-14deg); }
+}
+@keyframes draw {
+  from { stroke-dashoffset: 1; }
+}
 
 /* Shown on its own, without panels over it, the landscape fills the whole window. */
 @media (min-width: 640px) {

@@ -1,6 +1,7 @@
 import { Bell, Keyboard } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router';
+import { Devices } from './Devices';
 import { Keep } from './Keep';
 import { Lock } from './Lock';
 import { Look } from './Look';
@@ -8,9 +9,10 @@ import { Row } from './parts';
 import { openShortcuts } from '../../app/Shell';
 import { Avatar } from '../../app/Sidebar';
 import { refreshLength } from '../focus/timer';
+import { WaterTargetForm } from '../health/WaterTarget';
 import { WellnessEditor } from '../health/Wellness';
 import { NotifyRow } from '../reminders/NotifyRow';
-import { Nudge, WaterNudge } from '../reminders/nudges';
+import { Nudge, TaskNudges, WaterNudge } from '../reminders/nudges';
 import { ScoreEditor } from '../year/ScoreEditor';
 import { saveSettings, settings, useSettings } from '../../data/store';
 import type { Settings as Preferences } from '../../data/types';
@@ -33,6 +35,7 @@ const PARTS = [
   { id: 'habits', label: 'Habits and focus' },
   { id: 'journal', label: 'Journal and privacy' },
   { id: 'score', label: 'Activity score' },
+  { id: 'devices', label: 'Your devices' },
   { id: 'diary', label: 'Your diary' },
 ] as const;
 
@@ -100,6 +103,7 @@ export default function Settings() {
           <Habits />
           <Journal />
           <ScoreEditor i={5} />
+          <Devices i={5} />
           <Keep i={5} />
           <About />
         </div>
@@ -203,7 +207,7 @@ function Reminders() {
   const s = useSettings();
   const [heard, setHeard] = useState(false);
   return (
-    <Panel id="reminders" i={4} title="Reminders" note="Tasks, dates and habits carry their own reminders. These are for the rhythm of the day.">
+    <Panel id="reminders" i={4} title="Reminders" note="Dates and habits carry their own reminders. These are for tasks and the rhythm of the day.">
       <NotifyRow className="border-b pb-3.5" />
       <Row label="Sounds" about="A soft bell when a reminder is due or a focus session ends." className="!pt-3.5">
         <Button
@@ -223,6 +227,7 @@ function Reminders() {
         <Switch checked={s.sounds} onChange={(sounds) => saveSettings({ sounds })} label="Sounds" />
       </Row>
       <div className="pt-2">
+        <TaskNudges className="mb-1.5 border-b pb-1.5" />
         <Nudge id="wake" />
         <Nudge id="wrapUp" />
         <Nudge id="journal" />
@@ -237,13 +242,8 @@ function Targets() {
   const s = useSettings();
   return (
     <Panel id="targets" i={5} title="Targets" note="Yours to set and to change. They only decide how full a bar looks.">
-      <Row label="Water each day" about="Needs differ with body, weather and activity, so there is no one right amount. If you have a medical condition, ask a doctor what suits you.">
-        <NumberInput value={s.waterTarget} onChange={(n) => saveSettings({ waterTarget: n >= 250 ? Math.round(n) : null })} min={0} max={10_000} step={100} suffix="ml" label="Daily water target in millilitres" className="!w-32" />
-        {s.waterTarget !== null && (
-          <Button variant="ghost" size="sm" onClick={() => saveSettings({ waterTarget: null })}>
-            No target
-          </Button>
-        )}
+      <Row label="Water each day" about="The same target as on the Health page. Changing it here changes it everywhere.">
+        <WaterTargetForm key={s.waterTarget} className="max-w-[20rem]" />
       </Row>
       <Row label="One-tap glasses" about="The amounts on the water buttons.">
         <div className="flex gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-3">
@@ -286,8 +286,8 @@ function Habits() {
   const minutes = (n: number) => `${n} min`;
   return (
     <Panel id="habits" i={5} title="Habits and focus">
-      <Row label="Count skipped days as planned" about="Off, a skipped day is rest and leaves your consistency alone. On, it lowers the percentage.">
-        <Switch checked={s.habitsCountSkips} onChange={(habitsCountSkips) => saveSettings({ habitsCountSkips })} label="Count skipped days as planned" />
+      <Row label="Treat skipped habits as rest" about="Off, a skipped habit still counts as planned, so the percentage is completed out of scheduled. On, a skip leaves the percentages alone.">
+        <Switch checked={s.skipsAreRest} onChange={(skipsAreRest) => saveSettings({ skipsAreRest })} label="Treat skipped habits as rest" />
       </Row>
       <Row label="Focus session">
         <Stepper value={p.focus} onChange={(focus) => change({ focus })} min={5} max={180} step={5} format={minutes} label="Focus session" />
@@ -335,7 +335,7 @@ function About() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="font-serif italic">Every day is a small step towards the person I want to become.</p>
-          <p className="t-note mt-0.5">DAYBOOK 2027, version 1.0</p>
+          <p className="t-note mt-0.5">DAYBOOK 2027, version 1.2</p>
         </div>
         <Button size="sm" icon={Keyboard} onClick={openShortcuts} className="max-lg:hidden">
           Keyboard shortcuts
@@ -344,9 +344,10 @@ function About() {
       <div className="mt-2">
         <Fold summary="What Daybook does with your data">
           <div className="t-label max-w-prose space-y-2 py-2 leading-relaxed">
-            <p>Everything is stored in this browser’s own database. The app has no server, no account and no analytics, and it asks nothing of the internet once it has loaded.</p>
+            <p>Everything is stored in this browser’s own database, and it is read from there. The app has no analytics. Without an account it asks nothing of the internet once it has loaded.</p>
+            <p>If you sign in under “Your devices”, a copy is kept in your account so that your other devices can follow. Only your account can read it. The journal’s passphrase stays on this device.</p>
             <p>Private windows forget the diary when they close. Another browser or another person’s profile on this device has its own, separate diary.</p>
-            <p>To move to another device, save a backup here and restore it there. Syncing by itself between devices is not set up.</p>
+            <p>Without an account, a backup saved here and restored there moves the diary to another device.</p>
           </div>
         </Fold>
       </div>

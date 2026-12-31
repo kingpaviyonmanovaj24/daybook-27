@@ -1,4 +1,5 @@
 import { BookOpen, Ellipsis, FolderGit2, Globe, GitFork, ListPlus, Pencil, Plus, Timer, Trash2 } from 'lucide-react';
+import { cheer } from '../../lib/cheer';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Out, plural } from './parts';
@@ -116,7 +117,7 @@ function ProjectCard({ p, diary, i, onEdit }: { p: Project; diary: Diary; i: num
         {p.steps.map((s) => (
           <li key={s.id} className="group flex items-start gap-3 py-1">
             <span className="mt-0.5">
-              <Tick square size={18} checked={s.done} label={`${s.done ? 'Reopen' : 'Finish'} ${s.text}`} onChange={(done) => steps(p.steps.map((x) => (x.id === s.id ? { ...x, done } : x)))} />
+              <Tick square size={18} checked={s.done} label={`${s.done ? 'Reopen' : 'Finish'} ${s.text}`} onChange={(done) => (steps(p.steps.map((x) => (x.id === s.id ? { ...x, done } : x))), done && cheer('task', s.text, undefined, true))} />
             </span>
             <InlineText saved={s.text} label="Step" onSave={(text) => patch('projects', p.id, { steps: p.steps.map((x) => (x.id === s.id ? { ...x, text } : x)) })} className={cn('min-w-0 flex-1 text-[0.94rem]', s.done && 'text-ink-3 line-through')} />
             <button

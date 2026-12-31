@@ -2,10 +2,12 @@ import { ArrowLeft, ArrowRight, ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Agenda } from './Agenda';
-import { ComingUp, HabitsToday, Highlight, MonthPrompt, MoodToday, SleepPrompt, WaterToday, WritingToday } from './SidePanels';
+import { Morning } from './Morning';
+import { ComingUp, HabitsToday, Highlight, MonthPrompt, MonthReady, MoodToday, SleepPrompt, WaterToday, WritingToday } from './SidePanels';
 import { openJourney } from '../journey/state';
 import { showMode, useLook } from '../../scene/look';
 import { useDiary, type Day, type Diary } from '../../logic/diary';
+import { countStatuses } from '../../logic/tasks';
 import { dayJourney, STAGES, yearJourney } from '../../logic/journey';
 import { clearRehearsal, rehearsal } from '../../logic/actions';
 import { useClock } from '../../lib/clock';
@@ -39,6 +41,7 @@ export default function Today() {
     <>
       <Hero date={date} isToday={isToday} diary={diary} />
       <Overview day={day} diary={diary} />
+      {isToday && <Morning diary={diary} />}
       <div className="mt-5 grid items-start gap-5 md:grid-cols-2 xl:grid-cols-[minmax(0,1.38fr)_minmax(0,1fr)] [&>*]:min-w-0">
         <div className="grid gap-5 md:max-xl:contents">
           <div className="min-w-0 md:max-xl:col-span-2">
@@ -52,6 +55,7 @@ export default function Today() {
         <div className="grid gap-5">
           {isToday && early && !day.sleep && <SleepPrompt />}
           {late && writing}
+          {isToday && <MonthReady diary={diary} />}
           {isToday && <MonthPrompt diary={diary} />}
           <Highlight day={day} />
           <WaterToday day={day} />
@@ -177,7 +181,9 @@ function Overview({ day, diary }: { day: Day; diary: Diary }) {
   const s = diary.settings;
   const year = useMemo(() => yearJourney(diary), [diary]);
   const total = day.tasks.length;
-  const pending = total - day.tasksDone;
+  const now = useClock((c) => c.stamp);
+  const n = countStatuses(day.tasks, now);
+  const left = [n.overdue > 0 && `${n.overdue} overdue`, n.pending > 0 && `${n.pending} pending`, n.skipped > 0 && `${n.skipped} skipped`].filter(Boolean).join(', ');
   const cell = 'group relative flex min-w-0 flex-col justify-between gap-2.5 px-4 py-4 transition-colors hover:bg-well sm:px-5';
   const big = 't-figure text-[1.42rem] leading-none whitespace-nowrap';
   const none = 'truncate text-[0.98rem] leading-[1.42rem] text-ink-3';
@@ -195,7 +201,7 @@ function Overview({ day, diary }: { day: Day; diary: Diary }) {
             {day.tasksDone}
             <span className="text-ink-3">/{total}</span>
           </span>
-          <span className="t-note mt-1 block">{total ? (pending ? `${pending} pending` : 'All done') : 'None planned'}</span>
+          <span className="t-note mt-1 block">{total ? left || 'All done' : 'None planned'}</span>
         </span>
       </a>
       <Cell to="/habits" label="Habits" className={cell} bar={day.habitsDue ? day.habitsDone / day.habitsDue : 0}>

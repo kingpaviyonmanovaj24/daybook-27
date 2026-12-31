@@ -5,6 +5,7 @@ import { Row } from './parts';
 import { sinceBackup } from './since';
 import { useLocked } from '../journal/lock';
 import { Unlock } from '../journal/LockScreen';
+import { useSync } from '../../sync/state';
 import type { Found } from '../../data/backup';
 import { data, rows, useRows, useSettings } from '../../data/store';
 import type { TableName } from '../../data/types';
@@ -18,7 +19,7 @@ import { toast } from '../../ui/toast';
 const backup = () => import('../../data/backup');
 const size = (bytes: number) => (bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000)).toLocaleString('en-US')} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`);
 /** Records a person made, not the settings and the syllabus that every diary starts with. */
-const written = () => (Object.entries(data()) as [TableName, Record<string, unknown>][]).reduce((n, [t, r]) => n + (t === 'user_settings' || t === 'placement_topics' || t === 'journal_media' || t === 'reminder_log' ? 0 : Object.keys(r).length), 0);
+const written = () => (Object.entries(data()) as [TableName, Record<string, unknown>][]).reduce((n, [t, r]) => n + (t === 'user_settings' || t === 'placement_topics' || t === 'journal_media' || t === 'reminder_log' || t === 'daily_reports' || t === 'monthly_reviews' ? 0 : Object.keys(r).length), 0);
 const when = (iso: string) => new Date(iso).toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short' });
 
 export async function saveBackup(): Promise<boolean> {
@@ -38,6 +39,7 @@ export async function saveBackup(): Promise<boolean> {
 /** Where the diary lives, and how to carry it somewhere else. */
 export function Keep({ i }: { i: number }) {
   const locked = useLocked();
+  const account = useSync((s) => s.status !== 'off');
   const { lastBackup } = useSettings();
   const go = useNavigate();
   const media = useRows('journal_media');
@@ -75,7 +77,7 @@ export function Keep({ i }: { i: number }) {
       toast('Export saved', { kind: 'done', detail: `${name}, ${size(file.size)}. Look in your downloads.` });
     });
   return (
-    <Panel id="diary" i={i} title="Your diary" note="It lives in this browser, on this device. There is no account, and nothing you write is sent anywhere.">
+    <Panel id="diary" i={i} title="Your diary" note={account ? 'It lives in this browser, with a copy in your account for your other devices.' : 'It lives in this browser, on this device. Nothing you write is sent anywhere.'}>
       <Facts cols="grid-cols-2 sm:grid-cols-3">
         <Fact label="Records" value={written().toLocaleString('en-US')} detail="kept so far" />
         <Fact label="Photos" value={media.length} detail={media.length ? size(media.reduce((n, m) => n + m.size, 0)) : 'none yet'} />
@@ -119,7 +121,7 @@ export function Keep({ i }: { i: number }) {
                 Records
               </Button>
             </Row>
-            <Row label="Erase everything" about="Removes the whole diary from this browser and starts again at the first page.">
+            <Row label="Erase everything" about={account ? 'Removes the whole diary from this device, your account and your other devices. To clear only this device, sign out first.' : 'Removes the whole diary from this browser and starts again at the first page.'}>
               <Button variant="danger" icon={Trash2} disabled={!!busy} onClick={() => setErasing(true)}>
                 Erase
               </Button>
@@ -207,6 +209,7 @@ function Restore({ found, onClose, onDone }: { found: Found; onClose: () => void
 }
 
 function Erase({ onClose }: { onClose: () => void }) {
+  const account = useSync((s) => s.status !== 'off');
   const [word, setWord] = useState('');
   const [busy, setBusy] = useState(false);
   const sure = word.trim().toLowerCase() === 'erase';
@@ -238,7 +241,7 @@ function Erase({ onClose }: { onClose: () => void }) {
       }
     >
       <p className="leading-relaxed">
-        {written().toLocaleString('en-US')} records and {rows<'journal_media'>(data().journal_media).length} photos will be removed from this browser. This cannot be undone, and only a backup can bring them back.
+        {written().toLocaleString('en-US')} records and {rows<'journal_media'>(data().journal_media).length} photos will be removed from {account ? 'every device that uses your account' : 'this browser'}. This cannot be undone, and only a backup can bring them back.
       </p>
       <div className="mt-4">
         <Button size="sm" icon={Archive} onClick={() => void saveBackup()}>

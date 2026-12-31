@@ -1,10 +1,12 @@
 {
   "name": "daybook-2027",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "DAYBOOK 2027 - a year of becoming. A private, local-first diary, planner and growth journal.",
   "type": "module",
-  "engines": { "node": ">=22.22" },
+  "engines": {
+    "node": ">=22.22"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -24,6 +26,7 @@
     "@fontsource-variable/lora": "^6.0.2",
     "@fontsource-variable/playfair-display": "^6.0.2",
     "@fontsource/dm-mono": "^6.0.1",
+    "@supabase/supabase-js": "^2.121.0",
     "@tiptap/core": "^3.35.3",
     "@tiptap/extension-list": "^3.35.3",
     "@tiptap/pm": "^3.35.3",

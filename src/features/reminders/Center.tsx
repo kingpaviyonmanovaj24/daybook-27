@@ -1,8 +1,10 @@
-import { AlarmClock, BellOff, BellRing, Check, Clock, Pause, Pencil, Play, Plus, Trash2, X } from 'lucide-react';
+import { AlarmClock, BellOff, BellRing, CalendarClock, Check, Clock, Pause, Pencil, Play, Plus, SkipForward, Trash2, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { create } from 'zustand';
-import { clearHistory, dismissReminder, finishReminder, snoozeReminder } from './engine';
+import { clearHistory, dismissReminder, finishReminder, skipAndSay, snoozeReminder, taskOf } from './engine';
+import { openReschedule } from '../today/Reschedule';
+import { setTaskDone } from '../../logic/actions';
 import { createNew, edit } from '../capture/capture';
 import { patch, remove, useRows, useSettings } from '../../data/store';
 import { notifyState } from '../../lib/alerts';
@@ -55,7 +57,9 @@ export function NotificationCenter() {
       {tab === 'now' &&
         (waiting.length ? (
           <ul className="space-y-2.5">
-            {waiting.map((l) => (
+            {waiting.map((l) => {
+              const item = taskOf(l);
+              return (
               <li key={l.id} className="rounded-[14px] bg-well p-4">
                 <div className="flex items-start gap-3">
                   <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', l.status === 'due' ? 'bg-accent' : 'bg-ink-3/60')} />
@@ -66,9 +70,9 @@ export function NotificationCenter() {
                   </div>
                   <IconButton icon={X} label="Dismiss" onClick={() => dismissReminder(l.id)} className="-mt-1 -mr-1" />
                 </div>
-                <div className="mt-3 flex gap-2 pl-5">
-                  <Button size="sm" icon={Check} variant="primary" onClick={() => finishReminder(l.id)}>
-                    Done
+                <div className="mt-3 flex flex-wrap gap-2 pl-5">
+                  <Button size="sm" icon={Check} variant="primary" onClick={() => (item ? (useCenter.setState({ open: false }), setTimeout(() => setTaskDone(item, true), 320)) : finishReminder(l.id))}>
+                    {item ? 'Mark completed' : 'Done'}
                   </Button>
                   <Menu
                     align="start"
@@ -85,9 +89,20 @@ export function NotificationCenter() {
                       { label: 'Tomorrow, same time', onSelect: () => snoozeReminder(l.id, 1440) },
                     ]}
                   />
+                  {item && (
+                    <>
+                      <Button size="sm" icon={CalendarClock} onClick={() => (useCenter.setState({ open: false }), openReschedule(item))}>
+                        Reschedule
+                      </Button>
+                      <Button size="sm" icon={SkipForward} onClick={() => skipAndSay(item)}>
+                        Skip
+                      </Button>
+                    </>
+                  )}
                 </div>
               </li>
-            ))}
+              );
+            })}
           </ul>
         ) : (
           <Empty icon={BellRing} title="All quiet">

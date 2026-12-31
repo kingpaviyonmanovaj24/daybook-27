@@ -30,7 +30,7 @@ describe('the year in colour', () => {
   });
   it('lets a rest day neither add to a streak nor end it', () => {
     for (const day of ['2027-03-10', '2027-03-11', '2027-03-13']) water(day);
-    add('day_notes', { id: 'day:2027-03-12', date: '2027-03-12', important: '', mainGoal: '', improve: '', lookForward: '', wellness: [], healthNote: '', rest: true, milestone: '' });
+    add('day_notes', { id: 'day:2027-03-12', date: '2027-03-12', important: '', mainGoal: '', improve: '', lookForward: '', wellness: [], healthNote: '', rest: true, milestone: '', cheered: [] });
     expect(yearStats(diaryOn('2027-03-14')).streak).toEqual({ best: 3, current: 3 });
     water('2027-03-08');
     expect(yearStats(diaryOn('2027-03-14')).streak.best).toBe(3);
@@ -146,7 +146,7 @@ describe('the monthly reset', () => {
     const d = diaryOn('2027-04-10');
     expect(d.day('2027-03-31').habitsDue).toBe(1);
     expect(d.day('2027-04-01').habitsDue).toBe(0);
-    expect(habitRate(ended, d.habitDays(h.id), '2027-03-01', '2027-04-10', '2027-04-10', false)).toMatchObject({ done: 31, scheduled: 31 });
+    expect(habitRate(ended, d.habitDays(h.id), '2027-03-01', '2027-04-10', '2027-04-10', { weekStart: 1, skipsAreRest: false })).toMatchObject({ done: 31, scheduled: 31 });
     undo();
     expect(data().habits[h.id]!.archivedOn).toBeNull();
   });

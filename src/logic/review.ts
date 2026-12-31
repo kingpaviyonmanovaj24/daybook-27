@@ -25,12 +25,13 @@ export const QUESTIONS: Record<Span, Question[]> = {
     { id: 'next', text: 'What is next week about?', hint: 'One intention' },
   ],
   monthly: [
-    { id: 'goals', text: 'How far did my goals move?', hint: 'What moved them' },
-    { id: 'habits', text: 'Which habits held, and which slipped?', hint: 'And what the difference was' },
-    { id: 'health', text: 'How did my body do?', hint: 'Energy, sleep, movement' },
-    { id: 'study', text: 'What did I learn and build?', hint: 'What you can do now that you could not before' },
-    { id: 'memorable', text: 'What will I remember this month for?', hint: 'Not only the big things' },
-    { id: 'next', text: 'What do I want from next month?', hint: 'In one or two lines' },
+    { id: 'achievements', text: 'What were my biggest achievements?', hint: 'The ones that made you smile' },
+    { id: 'challenges', text: 'What challenged me?', hint: 'And what helped, if anything did' },
+    { id: 'learned', text: 'What did I learn?', hint: 'About a subject, a person or yourself' },
+    { id: 'improved', text: 'What habits improved?', hint: 'And what made the difference' },
+    { id: 'change', text: 'What should I change next month?', hint: 'One thing is enough' },
+    { id: 'proud', text: 'What am I proud of?', hint: 'Say it plainly' },
+    { id: 'priorities', text: 'What are my priorities for next month?', hint: 'Two or three' },
   ],
   yearly: [
     { id: 'sentence', text: 'This year in one sentence', hint: 'The truest one, not the best one' },
@@ -39,6 +40,18 @@ export const QUESTIONS: Record<Span, Question[]> = {
     { id: 'letter', text: 'A letter to the person who begins 2028', hint: 'What should they know?' },
   ],
 };
+/** Questions asked in an earlier version. They only appear where they were answered. */
+export const EARLIER: Partial<Record<Span, Question[]>> = {
+  monthly: [
+    { id: 'goals', text: 'How far did my goals move?', hint: '' },
+    { id: 'habits', text: 'Which habits held, and which slipped?', hint: '' },
+    { id: 'health', text: 'How did my body do?', hint: '' },
+    { id: 'study', text: 'What did I learn and build?', hint: '' },
+    { id: 'memorable', text: 'What will I remember this month for?', hint: '' },
+    { id: 'next', text: 'What do I want from next month?', hint: '' },
+  ],
+};
+export const questionsFor = (span: Span, answers: Record<string, string>) => [...QUESTIONS[span], ...(EARLIER[span] ?? []).filter((q) => answers[q.id]?.trim())];
 export const MOOD_OF: Record<Span, readonly string[]> = {
   daily: ['', 'A hard day', 'Uneven', 'All right', 'A good day', 'One to remember'],
   weekly: ['', 'A hard week', 'Uneven', 'All right', 'A good week', 'One to remember'],
@@ -79,7 +92,7 @@ export function toJournal(span: 'weekly' | 'monthly', key: string, date: DateKey
   const row = data().review_entries[reviewId(span, key)];
   const known = pageOf(row);
   if (known) return known;
-  const written = QUESTIONS[span].map((q) => ({ q: q.text, a: row?.answers[q.id]?.trim() ?? '' })).filter((x) => x.a);
+  const written = questionsFor(span, row?.answers ?? {}).map((q) => ({ q: q.text, a: row?.answers[q.id]?.trim() ?? '' })).filter((x) => x.a);
   if (!written.length) return null;
   const html = written.map((x) => `<h3>${x.q}</h3>${textToHtml(x.a)}`).join('');
   const text = written.map((x) => `${x.q}\n\n${x.a}`).join('\n\n');

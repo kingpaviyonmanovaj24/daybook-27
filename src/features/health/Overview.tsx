@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { MoodFace, MoodPicker, WaterAdd } from './forms';
 import { WaterGlass } from './WaterGlass';
+import { EditWaterTarget } from './WaterTarget';
 import { WellnessPanel } from './Wellness';
 import { createNew } from '../capture/capture';
 import { TargetPrompt } from '../today/SidePanels';
@@ -13,7 +14,7 @@ import { EXERCISE, MOOD } from '../../data/constants';
 import { addDays, dayNumber, duration, fullDate, inYear, mediumDate, weekdayName } from '../../lib/dates';
 import { Button } from '../../ui/button';
 import { cn, tintVar } from '../../ui/cn';
-import { MoreLink, Panel } from '../../ui/display';
+import { Bar, MoreLink, Panel } from '../../ui/display';
 import { DraftText } from '../../ui/forms';
 import { Tip } from '../../ui/overlay';
 
@@ -41,13 +42,20 @@ function TodayHealth({ day, diary }: { day: Day; diary: Diary }) {
       <div className="grid gap-x-9 gap-y-7 md:grid-cols-2">
         <div className="flex items-center gap-6">
           <WaterGlass ml={day.water} target={s.waterTarget} size={150} />
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="t-label">Water</p>
             {s.waterTarget ? (
-              <p className="mt-1">
-                <span className="t-figure text-[1.7rem] leading-none">{day.water.toLocaleString('en-US')}</span>
-                <span className="t-label ml-1.5">of {s.waterTarget.toLocaleString('en-US')} ml</span>
-              </p>
+              <>
+                <p className="mt-1">
+                  <span className="t-figure text-[1.7rem] leading-none">{day.water.toLocaleString('en-US')}</span>
+                  <span className="t-label ml-1.5">of {s.waterTarget.toLocaleString('en-US')} ml</span>
+                </p>
+                <Bar value={day.water / s.waterTarget} tint="blue" label="Water towards the target" className="mt-2.5" />
+                <p className="t-note mt-1.5">
+                  {Math.round((day.water / s.waterTarget) * 100)}%, {day.water >= s.waterTarget ? 'target reached' : `${(s.waterTarget - day.water).toLocaleString('en-US')} ml remaining`}
+                </p>
+                <EditWaterTarget className="mt-1 -ml-1.5" />
+              </>
             ) : (
               <TargetPrompt water={day.water} />
             )}
@@ -106,7 +114,7 @@ function SevenDays({ diary }: { diary: Diary }) {
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(diary.today, i - 6)).filter(inYear).map((d) => diary.day(d)), [diary]);
   const share = (n: number) => Math.max(0.12, Math.min(1, n));
   const LINES: { id: string; label: string; to: string; tint: string; of: (d: Day) => { v: number; say: string } | null }[] = [
-    { id: 'water', label: 'Water', to: '/health/water', tint: 'blue', of: (d) => (d.water ? { v: share(d.water / (s.waterTarget ?? 2000)), say: `${d.water.toLocaleString('en-US')} ml` } : null) },
+    { id: 'water', label: 'Water', to: '/health/water', tint: 'blue', of: (d) => (d.water ? { v: share(d.water / (d.waterTarget ?? 2000)), say: `${d.water.toLocaleString('en-US')} ml` } : null) },
     { id: 'sleep', label: 'Sleep', to: '/health/sleep', tint: 'stone', of: (d) => (d.sleep ? { v: share(d.sleep.minutes / s.sleepTarget), say: duration(d.sleep.minutes) } : null) },
     { id: 'move', label: 'Movement', to: '/health/movement', tint: 'clay', of: (d) => (d.moveMinutes ? { v: share(d.moveMinutes / 30), say: duration(d.moveMinutes) } : null) },
     { id: 'well', label: 'Self-care', to: '/health', tint: 'sage', of: (d) => (d.note?.wellness.length ? { v: share(d.note.wellness.length / s.wellness.length), say: `${d.note.wellness.length} of ${s.wellness.length}` } : null) },

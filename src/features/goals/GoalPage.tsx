@@ -22,7 +22,7 @@ import { Empty, Panel, Tag } from '../../ui/display';
 import { AddLine, DraftText, InlineText, Tick } from '../../ui/forms';
 import { HabitIcon } from '../../ui/habitIcons';
 import { ask, Menu } from '../../ui/overlay';
-import { toast, toastUndo } from '../../ui/toast';
+import { toastUndo } from '../../ui/toast';
 
 export default function GoalPage() {
   const { id } = useParams();
@@ -49,7 +49,6 @@ export default function GoalPage() {
     const open = p.milestones.filter((m) => !m.done).length;
     if (open && !(await ask({ title: 'Mark this goal as reached?', body: `${open} ${open === 1 ? 'milestone is' : 'milestones are'} still open. They will stay as they are.`, confirm: 'Reached' }))) return;
     setGoalStatus(goal, 'completed');
-    toast(`Reached: ${goal.title}`, { kind: 'milestone', action: { label: 'Undo', run: () => setGoalStatus(goal, goal.status) } });
   };
   const drop = async () => {
     if (!(await ask({ title: `Delete \u201c${goal.title}\u201d?`, body: 'Its milestones go too. Linked tasks and habits stay.', confirm: 'Delete', danger: true }))) return;
@@ -166,10 +165,6 @@ function Milestones({ goal, list, diary, values }: { goal: Goal; list: Milestone
     if (b) write([{ table: 'goal_milestones', put: [{ ...a, order: b.order }, { ...b, order: a.order }] }]);
   };
   const reached = list.filter((m) => m.done).length;
-  const celebrate = (m: Milestone) => {
-    const last = reached + 1 === list.length;
-    toast(last ? 'Every milestone is reached' : `Reached: ${m.title}`, { kind: 'milestone', detail: last ? 'Mark the goal as reached when it feels finished.' : `${reached + 1} of ${list.length} on the way up` });
-  };
   return (
     <Panel title="Milestones" note={list.length ? `${reached} of ${list.length} reached` : 'Progress is the average of these.'} i={2}>
       <ol>
@@ -184,10 +179,7 @@ function Milestones({ goal, list, diary, values }: { goal: Goal; list: Milestone
                     checked={m.done}
                     size={23}
                     label={`${m.done ? 'Reopen' : 'Reach'} milestone ${m.title}`}
-                    onChange={(v) => {
-                      setMilestone(m, v);
-                      if (v) celebrate(m);
-                    }}
+                    onChange={(v) => setMilestone(m, v)}
                   />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -210,9 +202,7 @@ function Milestones({ goal, list, diary, values }: { goal: Goal; list: Milestone
                             size={17}
                             checked={s.done}
                             label={`${s.done ? 'Reopen' : 'Complete'} ${s.text}`}
-                            onChange={(v) => {
-                              if (setStep(m, s.id, v).finished) celebrate(m);
-                            }}
+                            onChange={(v) => void setStep(m, s.id, v)}
                           />
                         </span>
                         <InlineText saved={s.text} label="Step" onSave={(text) => patch('goal_milestones', m.id, { steps: m.steps.map((x) => (x.id === s.id ? { ...x, text } : x)) })} className={cn('min-w-0 flex-1 text-[0.93rem]', s.done && 'text-ink-3 line-through')} />
@@ -294,7 +284,7 @@ function LinkedTasks({ goal, diary }: { goal: Goal; diary: Diary }) {
             );
           })}
           {once.map((t) => (
-            <TaskRow key={t.id} item={{ key: t.id, task: t, date: t.date, done: t.done, completedAt: t.completedAt, repeats: false }} showDate />
+            <TaskRow key={t.id} item={{ key: t.id, task: t, date: t.date, done: t.done, completedAt: t.completedAt, skipped: !t.done && !!t.skippedAt, repeats: false }} showDate />
           ))}
         </ul>
       ) : (
@@ -331,7 +321,7 @@ function Habits({ goal, diary }: { goal: Goal; diary: Diary }) {
         <ul className="-my-1 space-y-0.5">
           {linked.map((h) => {
             const days = diary.habitDays(h.id);
-            const { rate } = habitRate(h, days, goal.startDate, goal.targetDate, diary.today, diary.settings.habitsCountSkips);
+            const { rate } = habitRate(h, days, goal.startDate, goal.targetDate, diary.today, diary.settings);
             const streak = streakOf(h, days, diary.today, diary.settings.weekStart);
             return (
               <li key={h.id} className="flex items-center gap-3 py-1.5" style={tinted(h.color)}>

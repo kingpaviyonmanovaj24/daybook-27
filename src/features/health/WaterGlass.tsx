@@ -1,5 +1,9 @@
 import { animate } from 'motion/react';
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { onCheer } from '../../lib/cheer';
+import { still as calm } from '../../scene/look';
+
+const DROPS: [x: number, y: number, s: number, delay: number][] = [[14, 12, 1, 0.1], [30, 2, 0.7, 0.45], [48, 8, 1.15, 0.2], [66, 0, 0.8, 0.6], [84, 10, 1, 0.3], [40, -4, 0.6, 0.85], [74, 6, 0.6, 1]];
 
 /** A glass that really holds the amount logged. The surface moves only while the level is changing. */
 export function WaterGlass({ ml, target, size = 160 }: { ml: number; target: number | null; size?: number }) {
@@ -38,8 +42,24 @@ export function WaterGlass({ ml, target, size = 160 }: { ml: number; target: num
     return () => run.stop();
   }, [level]);
   const pct = Math.round(level * 100);
+  // rings on the water and a few drops above it, on the day's one crossing of the target
+  const [party, setParty] = useState(0);
+  useEffect(() => {
+    if (!target) return;
+    let end = 0;
+    const stop = onCheer((c) => {
+      if (c.kind !== 'water' || calm()) return;
+      setParty((n) => n + 1);
+      clearTimeout(end);
+      end = window.setTimeout(() => setParty(0), 3400);
+    });
+    return () => {
+      stop();
+      clearTimeout(end);
+    };
+  }, [target]);
   return (
-    <svg viewBox="0 0 100 128" height={size} width={(size * 100) / 128} role="img" aria-label={target ? `${pct} percent of the daily water target` : `${ml} millilitres`} className="shrink-0">
+    <svg viewBox="0 0 100 128" height={size} width={(size * 100) / 128} role="img" aria-label={target ? `${pct} percent of the daily water target` : `${ml} millilitres`} className="shrink-0 overflow-visible">
       <defs>
         <clipPath id={`${id}g`}>
           <path d="M9 6H91L83.5 113a9 9 0 0 1-9 8.4H25.500a9 9 0 0 1-9-8.400Z" />
@@ -53,9 +73,26 @@ export function WaterGlass({ ml, target, size = 160 }: { ml: number; target: num
         <rect width="100" height="128" fill="var(--blue)" opacity="0.09" />
         <path ref={back} fill="var(--blue)" opacity="0.32" />
         <path ref={front} fill={`url(#${id}w)`} />
+        {party > 0 && (
+          <g key={party} fill="none" stroke="#fff" strokeWidth="1.400">
+            {[0, 0.4, 0.8, 1.2].map((d) => (
+              <ellipse key={d} className="glass-ripple" style={{ animationDelay: `${d}s` }} cx="50" cy="20" rx="20" ry="3.600" />
+            ))}
+          </g>
+        )}
         <path d="M20 14 26 108" stroke="#fff" strokeOpacity="0.28" strokeWidth="4" strokeLinecap="round" />
       </g>
       <path d="M9 6 16.500 113a9 9 0 0 0 9 8.400h49a9 9 0 0 0 9-8.400L91 6" fill="none" stroke="var(--ink)" strokeOpacity="0.4" strokeWidth="1.800" strokeLinecap="round" />
+      {party > 0 && (
+        <g key={`d${party}`} fill="var(--blue)">
+          <path className="glass-glow" d="M9 6 16.500 113a9 9 0 0 0 9 8.400h49a9 9 0 0 0 9-8.400L91 6" fill="none" stroke="var(--blue)" strokeWidth="3.400" strokeLinecap="round" />
+          {DROPS.map(([x, y, s, d], i) => (
+            <g key={i} transform={`translate(${x} ${y}) scale(${s})`}>
+              <path className="glass-drop" style={{ animationDelay: `${d}s` }} d="M0-5.500C2.600-1.800 4 .4 4 2.400a4 4 0 0 1-8 0C-4 .4-2.600-1.800 0-5.500Z" />
+            </g>
+          ))}
+        </g>
+      )}
       {target &&
         [0.25, 0.5, 0.75].map((m) => <path key={m} d={`M${89.200 - m * 7} ${118 - m * 100}h-6`} stroke="var(--ink)" strokeOpacity="0.32" strokeWidth="1.200" />)}
     </svg>

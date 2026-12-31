@@ -1,10 +1,11 @@
-import { Cake, CalendarClock, Check, Flag, GraduationCap, Leaf, MapPin, Moon, PenLine, Plus, Repeat, SkipForward, Target, type LucideIcon } from 'lucide-react';
+import { Cake, CalendarClock, Check, Flag, GraduationCap, Leaf, MapPin, Moon, Mountain, PenLine, Plus, Repeat, SkipForward, Target, type LucideIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { createNew, openCapture } from '../capture/capture';
 import { MoodPicker, WaterAdd } from '../health/forms';
 import { useCovered } from '../journal/lock';
 import { WaterGlass } from '../health/WaterGlass';
+import { EditWaterTarget } from '../health/WaterTarget';
 import { saveDay, setHabit } from '../../logic/actions';
 import { streakOf } from '../../logic/habits';
 import { excerpt } from '../../logic/entries';
@@ -131,7 +132,9 @@ export function WaterToday({ day }: { day: Day }) {
           {target ? (
             <p className="text-[0.95rem]">
               <span className="t-figure text-[1.3rem]">{day.water.toLocaleString('en-US')}</span> <span className="t-label">of {target.toLocaleString('en-US')} ml</span>
-              <span className="t-note mt-0.5 block">{left ? `${left.toLocaleString('en-US')} ml to go` : 'Target reached'}</span>
+              <span className="t-note mt-0.5 block">
+                {Math.round((day.water / target) * 100)}%, {left ? `${left.toLocaleString('en-US')} ml remaining` : 'target reached'} <EditWaterTarget label="Edit" />
+              </span>
             </p>
           ) : (
             <TargetPrompt water={day.water} />
@@ -167,6 +170,26 @@ export function MoodToday({ day }: { day: Day }) {
   return (
     <Panel i={6} title={day.date === today ? 'How are you?' : 'Mood'} actions={<MoreLink to="/health/mood">Mood calendar</MoreLink>}>
       <MoodPicker date={day.date} compact />
+    </Panel>
+  );
+}
+
+/** The month that has just ended, waiting to be read. */
+export function MonthReady({ diary }: { diary: Diary }) {
+  const review = rows<'monthly_reviews'>(diary.t.monthly_reviews).filter((r) => !r.seen).sort((a, b) => (a.month < b.month ? 1 : -1))[0];
+  if (!review) return null;
+  return (
+    <Panel i={3}>
+      <div className="flex items-start gap-4">
+        <Mountain size={23} strokeWidth={1.4} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <p className="font-serif text-[1.08rem]">Your {monthName(review.month)} is ready</p>
+          <p className="t-note">A month of becoming, gathered from what you recorded.</p>
+          <Link to={`/review/monthly?date=${review.month}-01`} className="mt-3 inline-flex h-8 items-center rounded-control bg-accent px-3 text-[0.86rem] font-medium text-on-accent transition hover:brightness-110">
+            Look back on it
+          </Link>
+        </div>
+      </div>
     </Panel>
   );
 }

@@ -8,7 +8,7 @@ import { dueBetween, nextRing, reminderTimes } from '../logic/reminders';
 import { preparation, topicValue } from '../logic/placement';
 import { draftDaily, draftWeekly, sleepSpread, summarise } from '../logic/insights';
 import { clearRehearsal, deleteGoal, deleteTask, deleteTasks, moveTask, moveTasks, rehearsal, setHabit, setMilestone, setStep, setTaskDone } from '../logic/actions';
-import { data, rows } from '../data/store';
+import { data, rows, saveSettings, settings } from '../data/store';
 import { syllabusTopics } from '../data/defaults';
 import { range, sleepSpan, weekOf, YEAR_DAYS } from '../lib/dates';
 
@@ -35,18 +35,20 @@ describe('habits', () => {
     for (const d of ['2027-01-01', '2027-01-04', '2027-01-06', '2027-01-08']) mark(h.id, d);
     const days = diaryOn('2027-01-10').habitDays(h.id);
     expect(streakOf(h, days, '2027-01-10', 1).current).toBe(4);
-    expect(habitRate(h, days, '2027-01-01', '2027-01-10', '2027-01-10').rate).toBe(1);
+    expect(habitRate(h, days, '2027-01-01', '2027-01-10', '2027-01-10', { weekStart: 1, skipsAreRest: true }).rate).toBe(1);
   });
   it('counts weeks for flexible habits', () => {
     const h = habit({ frequency: { kind: 'weekly', times: 2 } });
     for (const d of ['2027-01-01', '2027-01-02', '2027-01-05', '2027-01-07']) mark(h.id, d);
     expect(streakOf(h, diaryOn('2027-01-12').habitDays(h.id), '2027-01-12', 1)).toEqual({ current: 2, best: 2, unit: 'week' });
-    expect(diaryOn('2027-01-12').day('2027-01-12').habitsDue).toBe(0);
+    // open to today while the week is not full, and never held against a day that is over
+    expect(diaryOn('2027-01-12').day('2027-01-12').habitsDue).toBe(1);
+    expect(diaryOn('2027-01-12').day('2027-01-11').habitsDue).toBe(0);
   });
   it('never turns a mood, a thought or a milestone into a score', () => {
     add('mood_logs', { id: 'mood:2027-01-04', date: '2027-01-04', mood: 'calm', note: '' });
-    const note = { important: '', mainGoal: '', improve: '', lookForward: '', wellness: [], healthNote: '', rest: false, milestone: '' };
-    add('day_notes', { ...note, id: 'day:2027-01-05', date: '2027-01-05', rest: true, milestone: 'First day off' });
+    const note = { important: '', mainGoal: '', improve: '', lookForward: '', wellness: [], healthNote: '', rest: false, milestone: '', cheered: [] };
+    add('day_notes', { ...note, id: 'day:2027-01-05', date: '2027-01-05', rest: true, milestone: 'First day off', cheered: [] });
     add('day_notes', { ...note, id: 'day:2027-01-06', date: '2027-01-06', important: 'Call home' });
     const d = diaryOn('2027-01-10');
     for (const date of ['2027-01-04', '2027-01-05', '2027-01-06']) {
@@ -55,23 +57,48 @@ describe('habits', () => {
     }
     expect(statusOf(d.day('2027-01-05'), '2027-01-10')).toBe('rest');
   });
-  it('gives a weekly habit time before judging it', () => {
+  const strict = { weekStart: 1, skipsAreRest: false } as const;
+  it('asks a weekly habit for its share of the week, and never more than everything', () => {
     const h = habit({ frequency: { kind: 'weekly', times: 4 }, startDate: '2027-01-01' });
-    const rate = (today: string) => habitRate(h, diaryOn(today).habitDays(h.id), '2027-01-04', '2027-01-10', today).rate;
-    expect(rate('2027-01-04')).toBeNull(); // the week has only begun
-    expect(rate('2027-01-05')).toBeNull(); // one day over, none expected yet
-    expect(rate('2027-01-06')).toBe(0); // two days over, one expected
+    const count = (today: string) => habitRate(h, diaryOn(today).habitDays(h.id), '2027-01-04', '2027-01-10', today, strict);
+    expect(count('2027-01-04')).toMatchObject({ done: 0, scheduled: 1 });
+    expect(count('2027-01-10')).toMatchObject({ done: 0, scheduled: 4 });
     for (const d of ['2027-01-04', '2027-01-06', '2027-01-08']) mark(h.id, d);
-    expect(rate('2027-01-08')).toBe(1);
-    expect(rate('2027-01-12')).toBe(0.75); // the week is over: three of four
+    expect(count('2027-01-12').rate).toBe(0.75);
+    for (const d of ['2027-01-05', '2027-01-07', '2027-01-09']) mark(h.id, d);
+    expect(count('2027-01-12')).toMatchObject({ rate: 1, done: 4, scheduled: 4 });
   });
-  it('leaves skips out of the rate unless asked to count them', () => {
+  it('counts a skip as planned but not done, unless skips are rest', () => {
     const h = habit();
     mark(h.id, '2027-01-01');
     mark(h.id, '2027-01-02', 'skipped');
-    const days = diaryOn('2027-01-03').habitDays(h.id);
-    expect(habitRate(h, days, '2027-01-01', '2027-01-03', '2027-01-03').rate).toBe(1);
-    expect(habitRate(h, days, '2027-01-01', '2027-01-03', '2027-01-03', true).rate).toBe(0.5);
+    const days = diaryOn('2027-01-02').habitDays(h.id);
+    expect(habitRate(h, days, '2027-01-01', '2027-01-02', '2027-01-02', strict).rate).toBe(0.5);
+    expect(habitRate(h, days, '2027-01-01', '2027-01-02', '2027-01-02', { ...strict, skipsAreRest: true }).rate).toBe(1);
+  });
+  it('is completed out of scheduled: 20, 40, 60, 80 and 100 percent of five habits', () => {
+    const five = Array.from({ length: 5 }, (_, i) => habit({ name: `H${i}`, startDate: '2027-01-10' }));
+    five.push(habit({ name: 'Another day', startDate: '2027-01-10', frequency: { kind: 'weekdays', days: [1] } })); // the 10th is a Sunday
+    const at = () => {
+      const d = diaryOn('2027-01-10');
+      const day = d.day('2027-01-10');
+      const p = summarise(d, ['2027-01-10']);
+      const all = d.habitTotals('2027-01-01', '2027-01-31');
+      return [day.habitsDone / day.habitsDue, p.habitsDone / p.habitsDue, all.rate].map((v) => Math.round(v! * 100));
+    };
+    expect(at()).toEqual([0, 0, 0]);
+    for (const [i, want] of [20, 40, 60, 80, 100].entries()) {
+      mark(five[i]!.id, '2027-01-10');
+      expect(at()).toEqual([want, want, want]);
+    }
+    mark(five[0]!.id, '2027-01-10', 'skipped'); // the same record changes, it is not a second one
+    expect(at()).toEqual([80, 80, 80]);
+  });
+  it('never calls one of several weekly habits everything', () => {
+    const list = Array.from({ length: 4 }, () => habit({ frequency: { kind: 'weekly', times: 3 }, startDate: '2027-01-01' }));
+    mark(list[0]!.id, '2027-01-05');
+    const day = diaryOn('2027-01-05').day('2027-01-05');
+    expect([day.habitsDone, day.habitsDue]).toEqual([1, 4]);
   });
 });
 
@@ -179,7 +206,7 @@ describe('activity score', () => {
     add('exercise_logs', { date, type: 'walking', minutes: 5, km: null, notes: '' });
     const walked = now();
     expect(walked.score).toBeGreaterThanOrEqual(drank.score);
-    add('day_notes', { id: `day:${date}`, date, important: '', mainGoal: '', improve: '', lookForward: '', wellness: ['stretch'], healthNote: '', rest: false, milestone: '' });
+    add('day_notes', { id: `day:${date}`, date, important: '', mainGoal: '', improve: '', lookForward: '', wellness: ['stretch'], healthNote: '', rest: false, milestone: '', cheered: [] });
     const ticked = now();
     expect(ticked.score).toBeGreaterThanOrEqual(walked.score);
     expect(ticked.health).toBeGreaterThanOrEqual(walked.health!);
@@ -191,7 +218,7 @@ describe('activity score', () => {
     expect(score.value).toBe(Math.round((5 / 40) * 100));
   });
   it('respects a rest day and levels', () => {
-    add('day_notes', { id: 'day:2027-01-06', date: '2027-01-06', important: '', mainGoal: '', improve: '', lookForward: '', wellness: [], healthNote: '', rest: true, milestone: '' });
+    add('day_notes', { id: 'day:2027-01-06', date: '2027-01-06', important: '', mainGoal: '', improve: '', lookForward: '', wellness: [], healthNote: '', rest: true, milestone: '', cheered: [] });
     expect(statusOf(diaryOn('2027-01-10').day('2027-01-06'), '2027-01-10')).toBe('rest');
     expect([0, 24, 25, 50, 75, 100].map((v) => levelOf(v, [25, 50, 75]))).toEqual([1, 1, 2, 3, 4, 4]);
   });
@@ -280,11 +307,12 @@ describe('reminders', () => {
   it('reminds ahead of tasks, even from the day before', () => {
     task('2027-01-11', { title: 'Exam', start: '08:00', remind: 1440 });
     task('2027-01-10', { title: 'Call', start: '12:00', remind: 15 });
+    saveSettings({ nudges: { ...settings().nudges, overdue: { on: false, after: 15 } } });
     task('2027-01-10', { title: 'Done already', start: '12:00', remind: 0, done: true });
     expect(dueBetween(diaryOn('2027-01-10'), '2027-01-10T07:00', '2027-01-10T13:00').map((x) => [x.title, x.due])).toEqual([['Exam', '2027-01-10T08:00'], ['Call', '2027-01-10T11:45']]);
   });
   it('stops asking for water once the target is met', () => {
-    blankDiary({ waterTarget: 500, nudges: { water: { on: true, every: 60, from: '09:00', to: '11:00' }, bedtime: { on: false, time: '22:00' }, wake: { on: false, time: '07:00' }, journal: { on: false, time: '21:00' }, wrapUp: { on: false, time: '20:00' } } });
+    blankDiary({ waterTarget: 500, nudges: { water: { on: true, every: 60, from: '09:00', to: '11:00' }, bedtime: { on: false, time: '22:00' }, wake: { on: false, time: '07:00' }, journal: { on: false, time: '21:00' }, wrapUp: { on: false, time: '20:00' }, tasks: { on: false, lead: 10 }, overdue: { on: false, after: 15 } } });
     expect(dueBetween(diaryOn('2027-01-10'), '2027-01-10T00:00', '2027-01-10T23:59')).toHaveLength(3);
     add('water_logs', { date: '2027-01-10', time: '08:00', ml: 500 });
     expect(dueBetween(diaryOn('2027-01-10'), '2027-01-10T00:00', '2027-01-10T23:59')).toHaveLength(0);

@@ -4,7 +4,8 @@ import { occursOn } from '../lib/recurrence';
 import { rows } from '../data/store';
 import { doneInWeek, scheduledOn } from './habits';
 import type { Diary } from './diary';
-import type { Priority, Reminder, ReminderLog } from '../data/types';
+import { dueAt } from './tasks';
+import type { Priority, Reminder, ReminderLog, Task } from '../data/types';
 
 export interface Due {
   /** The same moment always gets the same id, so nothing fires twice. */
@@ -46,13 +47,18 @@ export function dueBetween(diary: Diary, from: Stamp, to: Stamp): Due[] {
   }
 
   // tasks and events can remind days ahead, so look past the window by the longest lead
-  const leads = [...rows<'tasks'>(t.tasks), ...rows<'calendar_events'>(t.calendar_events)].map((x) => x.remind ?? 0);
+  // a task with a time of its own is announced a little before, unless it says otherwise
+  const { tasks: soon, overdue } = s.nudges;
+  const leadOf = (task: Task) => task.remind ?? (soon.on && task.start ? soon.lead : null);
+  const leads = [...rows<'tasks'>(t.tasks).map((x) => leadOf(x) ?? 0), ...rows<'calendar_events'>(t.calendar_events).map((x) => x.remind ?? 0)];
   const ahead = Math.ceil(Math.max(0, ...leads) / 1440);
   for (const d of ahead ? range(first, addDays(last, ahead)) : days) {
     for (const x of diary.tasksOn(d)) {
-      if (x.done || x.task.remind === null) continue;
+      if (x.done || x.skipped) continue;
+      const before = leadOf(x.task);
       const at = stamp(d, x.task.start ?? DAY_TIME);
-      add({ source: 'task', sourceId: x.key, title: x.task.title, body: lead(x.task.remind, x.task.start !== null, d, at), due: addMinutes(at, -x.task.remind), priority: x.task.priority, link: `/today/${d}` });
+      if (before !== null) add({ source: 'task', sourceId: x.key, title: x.task.title, body: lead(before, x.task.start !== null, d, at), due: addMinutes(at, -before), priority: x.task.priority, link: `/today/${d}` });
+      if (overdue.on && x.task.start) add({ source: 'overdue', sourceId: x.key, title: x.task.title, body: 'Its time has passed. Finish it, move it, or let it go.', due: addMinutes(dueAt(x), overdue.after), priority: x.task.priority, link: `/today/${d}` });
     }
     for (const e of diary.eventsOn(d)) {
       if (e.remind === null || e.done || (e.endDate && !e.repeat && d !== e.date)) continue;
@@ -78,7 +84,7 @@ export function dueBetween(diary: Diary, from: Stamp, to: Stamp): Due[] {
     if (n.wake.on) add({ source: 'wake', sourceId: 'wake', title: 'Good morning', body: 'Note how you slept, then begin.', due: stamp(d, n.wake.time), priority: 'medium', link: '/health/sleep' });
     if (n.journal.on && !day.entries.some((e) => e.type === 'daily')) add({ source: 'journal', sourceId: 'journal', title: 'Write before you sleep', body: 'A few lines about today are enough.', due: stamp(d, n.journal.time), priority: 'medium', link: '/journal/new' });
     if (n.wrapUp.on) {
-      const open = day.tasks.length - day.tasksDone;
+      const open = day.tasks.length - day.tasksDone - day.tasksSkipped;
       if (open > 0) add({ source: 'wrapUp', sourceId: 'wrapUp', title: open === 1 ? 'One task left today' : `${open} tasks left today`, body: 'Finish one, move the rest, and get ready for tomorrow.', due: stamp(d, n.wrapUp.time), priority: 'medium', link: '/today' });
     }
   }

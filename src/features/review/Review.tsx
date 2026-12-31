@@ -1,35 +1,37 @@
-import { ArrowRight, Check, Flag, Minus } from 'lucide-react';
+import { Flag } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
+import { DayReport } from './DayReport';
+import { ReviewHistory } from './History';
+import { MonthStory } from './MonthStory';
 import { Ledger, statement } from './Ledger';
 import { Reflection } from './Reflection';
 import { Retrospective } from './Retrospective';
-import { TaskRow } from '../today/TaskRow';
 import { useCovered } from '../journal/lock';
-import { moveTask } from '../../logic/actions';
 import { useDiary, type Diary } from '../../logic/diary';
-import { draftDaily, draftMonthly, draftWeekly, summarise, type Period } from '../../logic/insights';
+import { draftDaily, draftWeekly, summarise, type Period } from '../../logic/insights';
+import { monthReviewId } from '../../logic/month';
 import { dayOfKey, isBegun, MOOD_OF, periodKey, QUESTIONS, type Span } from '../../logic/review';
 import { AREAS, scoreDay } from '../../logic/score';
 import { goalsDuring } from '../../logic/tracking';
 import { rows, useSettings } from '../../data/store';
 import { ENTRY_TYPE, MOOD } from '../../data/constants';
-import { addDays, addMonths, clampToYear, fullDate, inWords, inYear, isDateKey, longDate, mediumDate, monthDays, monthName, monthOf, MONTHS, shortDate, weekdayName, weekOf, type DateKey } from '../../lib/dates';
+import { addDays, addMonths, clampToYear, fullDate, inYear, isDateKey, mediumDate, monthDays, monthName, monthOf, MONTHS, shortDate, weekdayName, weekOf, type DateKey } from '../../lib/dates';
 import { Button } from '../../ui/button';
 import { Shares } from '../../ui/charts';
 import { cn, step, tintVar } from '../../ui/cn';
 import { PeriodNav } from '../../ui/dates';
 import { Bar, Empty, Fold, PageHeader, Panel, Ring, TabLinks } from '../../ui/display';
-import { toastUndo } from '../../ui/toast';
 
 const TABS = [
   { to: '/review/daily', label: 'Day' },
   { to: '/review/weekly', label: 'Week' },
   { to: '/review/monthly', label: 'Month' },
   { to: '/review/yearly', label: 'Year' },
+  { to: '/review/history', label: 'History' },
 ];
 const LEAD: Record<Span, string> = {
-  daily: 'A few honest lines before the day closes.',
+  daily: 'The day, told by what you recorded. Add your own words if you like.',
   weekly: 'Step back far enough to see the pattern.',
   monthly: 'What the days added up to.',
   yearly: 'Everything 2027 gave you, in your own words.',
@@ -45,6 +47,15 @@ export default function Review() {
   useEffect(() => {
     document.title = 'Review \u00b7 DAYBOOK 2027';
   }, []);
+  if (period === 'history')
+    return (
+      <>
+        <PageHeader title="Review history" lead="Every day and month, as Daybook wrote it down.">
+          <TabLinks items={TABS} label="Kind of review" />
+        </PageHeader>
+        <ReviewHistory diary={diary} />
+      </>
+    );
   if (!span) return <Navigate to="/review/daily" replace />;
   const go = (d: DateKey) => setParams(d === diary.today ? {} : { date: d }, { replace: true, state: { stay: true } });
   return (
@@ -73,20 +84,13 @@ function Daily({ diary, at }: { diary: Diary; at: DateKey }) {
   const s = useSettings();
   const day = diary.day(at);
   const score = scoreDay(day, s);
-  const open = day.tasks.filter((t) => !t.done);
-  const next = addDays(at, 1);
   const parts = score.parts.filter((p) => p.inPlay);
-  const kept = day.habits.filter((h) => h.status === 'done');
-  const missed = day.habits.filter((h) => h.status === 'open');
-  const push = () => {
-    const undo = open.map((t) => moveTask(t, next));
-    toastUndo(`${open.length} ${open.length === 1 ? 'task' : 'tasks'} moved to ${inWords(next, diary.today)}`, () => undo.forEach((u) => u()));
-  };
   return (
     <div className={SPREAD}>
       <div className="grid gap-5">
-        <Panel i={1} title="How it went" note={longDate(at)}>
-          {day.scored ? (
+        <DayReport diary={diary} date={at} />
+        {day.scored && (
+          <Panel i={3} title="Activity score">
             <div className="flex flex-wrap items-center gap-x-7 gap-y-5">
               <Ring value={score.value / 100} size={104} width={6} label="Activity score">
                 <span className="t-figure text-[1.9rem]">{score.value}</span>
@@ -103,43 +107,6 @@ function Daily({ diary, at }: { diary: Diary; at: DateKey }) {
                 ))}
               </dl>
             </div>
-          ) : (
-            <Empty small title={day.logged ? 'Nothing to score' : 'Nothing recorded'}>
-              {day.logged ? 'What you noted is kept as it is, without a number.' : 'That is allowed. You can still write a line about it.'}
-            </Empty>
-          )}
-        </Panel>
-        {day.tasks.length > 0 && (
-          <Panel
-            i={3}
-            title={`${day.tasksDone} of ${day.tasks.length} tasks done`}
-            actions={
-              open.length > 0 &&
-              inYear(next) &&
-              next >= diary.today && (
-                <Button size="sm" icon={ArrowRight} onClick={push}>
-                  Move the rest to {next === addDays(diary.today, 1) ? 'tomorrow' : 'today'}
-                </Button>
-              )
-            }
-          >
-            <ul className="-mx-2">
-              {[...day.tasks].sort((a, b) => +a.done - +b.done).map((t) => (
-                <TaskRow key={t.key} item={t} compact />
-              ))}
-            </ul>
-          </Panel>
-        )}
-        {kept.length + missed.length > 0 && (
-          <Panel i={4} title="Habits">
-            <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
-              {[...kept, ...missed].map((h) => (
-                <li key={h.habit.id} className={cn('flex items-center gap-2.5', h.status !== 'done' && 'text-ink-3')}>
-                  {h.status === 'done' ? <Check size={15} strokeWidth={2.2} style={{ color: tintVar('sage') }} aria-label="Kept" /> : <Minus size={15} aria-label="Not yet" />}
-                  <span className="truncate">{h.habit.name}</span>
-                </li>
-              ))}
-            </ul>
           </Panel>
         )}
       </div>
@@ -226,6 +193,20 @@ function Monthly({ diary, at }: { diary: Diary; at: DateKey }) {
   const last = addMonths(month, -1);
   const before = useMemo(() => (MONTHS.includes(last) ? summarise(diary, monthDays(last)) : null), [diary, last]);
   const goals = useMemo(() => goalsDuring(diary, `${month}-01`, monthDays(month).at(-1)!), [diary, month]);
+  const review = diary.t.monthly_reviews[monthReviewId(month)];
+  if (review)
+    return (
+      <MonthStory key={month} diary={diary} review={review}>
+        <div className="glass rise px-6 py-4">
+          <Fold summary={`The records behind ${monthName(month)}`}>
+            <div className="mt-3 grid items-start gap-5 lg:grid-cols-2 [&>*]:min-w-0">
+              <Work p={p} />
+              <Pages p={p} i={2} />
+            </div>
+          </Fold>
+        </div>
+      </MonthStory>
+    );
   return (
     <div className={SPREAD}>
       <div className="grid gap-5">
@@ -261,7 +242,7 @@ function Monthly({ diary, at }: { diary: Diary; at: DateKey }) {
         <Work p={p} />
         <Pages p={p} i={8} />
       </div>
-      <Reflection span="monthly" at={month} title={monthName(month)} date={p.past.at(-1)?.date ?? `${month}-01`} drafts={() => draftMonthly(diary, p)} className="lg:sticky lg:top-16" />
+      <Reflection span="monthly" at={month} title={monthName(month)} date={p.past.at(-1)?.date ?? `${month}-01`} className="lg:sticky lg:top-16" />
     </div>
   );
 }
@@ -298,6 +279,7 @@ function Work({ p }: { p: Period }) {
     <Panel i={7} title="Tasks by name">
       {p.finished.length > 0 && <Fold summary={`${p.finished.length} finished`}>{names(p.finished)}</Fold>}
       {p.open.length > 0 && <Fold summary={`${p.open.length} left open`}>{names(p.open)}</Fold>}
+      {p.skipped.length > 0 && <Fold summary={`${p.skipped.length} skipped`}>{names(p.skipped)}</Fold>}
     </Panel>
   );
 }

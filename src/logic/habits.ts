@@ -1,5 +1,5 @@
 import { addDays, range, weekday, weekOf, weekStartOf, type DateKey, type WeekStart } from '../lib/dates';
-import type { Habit, HabitLog } from '../data/types';
+import type { Habit, HabitLog, Settings } from '../data/types';
 
 export type HabitDays = Map<DateKey, HabitLog>;
 const cache = new WeakMap<object, Map<string, HabitDays>>();
@@ -66,38 +66,49 @@ export function streakOf(h: Habit, days: HabitDays | undefined, today: DateKey, 
   return { current: run, best, unit: 'day' };
 }
 
-/** Share of scheduled days done, from 0 to 1, or null when nothing was scheduled yet. */
-export function habitRate(h: Habit, days: HabitDays | undefined, from: DateKey, to: DateKey, today: DateKey, countSkips = false): { rate: number | null; done: number; scheduled: number } {
+export type HabitRules = Pick<Settings, 'weekStart' | 'skipsAreRest'>;
+export interface HabitCount {
+  /** Done out of scheduled, from 0 to 1, or null when nothing was scheduled. */
+  rate: number | null;
+  done: number;
+  scheduled: number;
+}
+/**
+ * The one calculation behind every habit percentage: completed scheduled habits out of all scheduled habits.
+ * Today counts from its morning, a skip is never a completion, and doing more than was asked is not more than everything.
+ */
+export function habitRate(h: Habit, days: HabitDays | undefined, from: DateKey, to: DateKey, today: DateKey, rules: HabitRules): HabitCount {
   const first = from > h.startDate ? from : h.startDate;
   const last = to < today ? to : today;
-  if (first > last) return { rate: null, done: 0, scheduled: 0 };
-  const span = range(first, last);
-  if (h.frequency.kind === 'weekly') {
-    // a fair share of the week for the days that are over; today, and rest days, are not held against anyone
-    let active = 0;
-    let done = 0;
-    for (const d of span) {
-      const status = days?.get(d)?.status;
-      if (status === 'done') done++;
-      if (status === 'done' || (status === 'skipped' ? countSkips : activeOn(h, d) && d !== today)) active++;
-    }
-    const expected = Math.floor((active * h.frequency.times) / 7 + 1e-9);
-    if (!expected && !done) return { rate: null, done, scheduled: 0 };
-    // more often than asked is simply everything, not 13 out of 10
-    const scheduled = Math.max(expected, done);
-    return { rate: done / scheduled, done, scheduled };
-  }
   let done = 0;
   let scheduled = 0;
-  for (const d of span) {
-    const status = days?.get(d)?.status;
-    if (status === 'done') {
+  const total = (): HabitCount => ({ rate: scheduled ? done / scheduled : null, done, scheduled });
+  if (first > last) return total();
+  const rest = (d: DateKey) => rules.skipsAreRest && days?.get(d)?.status === 'skipped';
+  if (h.frequency.kind === 'weekly') {
+    // each week asks for its number of times; a part of a week asks for its fair share, rounded up
+    for (let w = weekStartOf(first, rules.weekStart); w <= last; w = addDays(w, 7)) {
+      const week = weekOf(w, rules.weekStart).filter((d) => d >= first && d <= last);
+      const kept = week.filter((d) => days?.get(d)?.status === 'done').length;
+      const active = week.filter((d) => days?.get(d)?.status === 'done' || (activeOn(h, d) && !rest(d))).length;
+      const asked = Math.max(Math.ceil((active * h.frequency.times) / 7 - 1e-9), kept ? 1 : 0);
+      scheduled += asked;
+      done += Math.min(kept, asked);
+    }
+    return total();
+  }
+  for (const d of range(first, last)) {
+    if (days?.get(d)?.status === 'done') {
       done++;
       scheduled++;
-    } else if (scheduledOn(h, d)) {
-      if (status === 'skipped' ? countSkips : d !== today) scheduled++;
-    }
+    } else if (scheduledOn(h, d) && !rest(d)) scheduled++;
   }
+  return total();
+}
+/** Several habits together, counted the same way. */
+export function addUp(counts: readonly HabitCount[]): HabitCount {
+  const done = counts.reduce((n, c) => n + c.done, 0);
+  const scheduled = counts.reduce((n, c) => n + c.scheduled, 0);
   return { rate: scheduled ? done / scheduled : null, done, scheduled };
 }
 

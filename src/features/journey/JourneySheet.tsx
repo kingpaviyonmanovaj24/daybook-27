@@ -79,7 +79,7 @@ export function JourneySheet() {
         <Fold summary="How this is worked out">
           <p className="t-label leading-relaxed">
             {mode === 'day'
-              ? 'Each task planned for today, each habit due today and each one-day goal is one equal step. The climber stands at the share of steps you have finished. Skipped habits are left out, and flexible habits count only once done.'
+              ? 'Each task planned for today, each habit due today and each one-day goal is one equal step. The climber stands at the share of steps you have finished. Skipped ones stay behind as steps not taken, and flexible habits count only once done.'
               : 'Each goal takes up part of the mountain: daily goals weigh 1, weekly 2, monthly 4, quarterly 8 and yearly 12. A goal moves the climber by its own progress, which comes from its milestones and linked tasks. Adding a goal makes the mountain taller, so the percentage can dip.'}
           </p>
         </Fold>

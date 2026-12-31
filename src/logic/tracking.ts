@@ -84,7 +84,7 @@ export function byMonth(diary: Diary): { month: MonthKey; values: Record<Measure
   return MONTHS.map((month) => {
     const days = monthDays(month).filter((d) => d <= diary.today).map((d) => diary.day(d));
     const sum = (pick: (d: (typeof days)[number]) => number) => days.reduce((n, d) => n + pick(d), 0);
-    const due = sum((d) => (d.date === diary.today ? d.habitsDone : d.habitsDue));
+    const { rate } = diary.habitTotals(monthDays(month)[0]!, monthDays(month).at(-1)!);
     if (!days.length) return { month, values: { tasks: null, focus: null, study: null, habits: null, journal: null, problems: null } };
     return {
       month,
@@ -92,7 +92,7 @@ export function byMonth(diary: Diary): { month: MonthKey; values: Record<Measure
         tasks: sum((d) => d.tasksDone),
         focus: sum((d) => d.focusMinutes),
         study: sum((d) => d.studyMinutes),
-        habits: due ? Math.round((sum((d) => d.habitsDone) / due) * 100) : null,
+        habits: rate === null ? null : Math.round(rate * 100),
         journal: sum((d) => d.entries.length),
         problems: sum((d) => d.problems.filter((p) => p.status === 'solved').length),
       },

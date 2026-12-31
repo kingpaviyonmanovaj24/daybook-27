@@ -44,6 +44,8 @@ export const schemas = {
     timeFormat: z.enum(['12h', '24h']),
     sounds: z.boolean(),
     calm: z.boolean(),
+    /** Steps over to the mountain when something finished moves the climber. */
+    showClimb: z.boolean(),
     browserNotifications: z.boolean(),
     waterTarget: z.number().int().min(100).max(10_000).nullable(),
     waterSizes: z.array(z.number().int().min(10).max(5000)).max(6),
@@ -54,7 +56,8 @@ export const schemas = {
     studyTarget: z.number().int().min(5).max(1440),
     weeklyStudyTarget: z.number().int().min(0).max(10_000),
     weeklyProblemTarget: z.number().int().min(0).max(1000),
-    habitsCountSkips: z.boolean(),
+    /** Off, a skipped habit still counts as planned. On, it is rest and leaves the percentages alone. */
+    skipsAreRest: z.boolean(),
     journalStart: z.enum(['free', 'guided']),
     journalLines: z.boolean(),
     hidePreviews: z.boolean(),
@@ -67,6 +70,10 @@ export const schemas = {
       wake: z.object({ on: z.boolean(), time }),
       journal: z.object({ on: z.boolean(), time }),
       wrapUp: z.object({ on: z.boolean(), time }),
+      /** Before a task with a time, unless it carries a reminder of its own. */
+      tasks: z.object({ on: z.boolean(), lead: z.number().int().min(0).max(240) }),
+      /** After its time has passed. */
+      overdue: z.object({ on: z.boolean(), after: z.number().int().min(0).max(240) }),
     }),
     score: z.object({
       weights: z.object({
@@ -114,9 +121,13 @@ export const schemas = {
     milestoneId: id.nullable(),
     projectId: id.nullable(),
     order: z.number(),
+    /** When someone chose to skip it. Nothing is ever skipped by itself. */
+    skippedAt: z.string().nullable().default(null),
+    /** The days it was planned for before, oldest first. The first is its original date. */
+    moves: z.array(z.object({ date: day, start: time.nullable(), at: z.string() })).default([]),
   }),
-  /** What happened to one day of a repeating task. */
-  task_occurrences: z.object({ ...base, taskId: id, date: day, done: z.boolean(), completedAt: z.string().nullable(), skipped: z.boolean() }),
+  /** What happened to one day of a repeating task. `skipped` means it was taken off that day, `skippedAt` that it was skipped. */
+  task_occurrences: z.object({ ...base, taskId: id, date: day, done: z.boolean(), completedAt: z.string().nullable(), skipped: z.boolean(), skippedAt: z.string().nullable().default(null) }),
 
   reminders: z.object({
     ...base,
@@ -133,7 +144,7 @@ export const schemas = {
   }),
   reminder_log: z.object({
     ...base,
-    source: z.enum(['reminder', 'task', 'event', 'habit', 'water', 'bedtime', 'wake', 'journal', 'wrapUp', 'focus']),
+    source: z.enum(['reminder', 'task', 'event', 'habit', 'water', 'bedtime', 'wake', 'journal', 'wrapUp', 'focus', 'overdue', 'month']),
     sourceId: id,
     title: label,
     body: label,
@@ -241,6 +252,8 @@ export const schemas = {
     healthNote: text,
     rest: z.boolean(),
     milestone: label,
+    /** What was already celebrated on this day, so that it happens once. */
+    cheered: z.array(label).default([]),
   }),
 
   journal_entries: z.object({
@@ -316,6 +329,7 @@ export const schemas = {
     projectIds: z.array(id),
     custom: z.boolean(),
     order: z.number(),
+    completedOn: day.nullable().default(null),
   }),
   placement_problems: z.object({
     ...base,
@@ -404,6 +418,20 @@ export const schemas = {
     personal: text,
     opened: z.boolean(),
   }),
+  /** One for each day that is over. Its tasks are kept as they stood; everything else is read from the records. */
+  daily_reports: z.object({
+    ...base,
+    date: day,
+    /** The target that applied on that day. */
+    waterTarget: z.number().int().min(100).max(10_000).nullable(),
+    tasks: z.array(z.object({ key: id, taskId: id, title: label, start: time.nullable(), status: z.enum(['completed', 'overdue', 'skipped']) })),
+    /** Unfinished tasks someone chose to leave in that day's history. */
+    kept: z.array(id),
+    /** When the morning note about it was answered. */
+    seen: z.string().nullable(),
+  }),
+  /** One for each month that is over, as it stood when it was written. */
+  monthly_reviews: z.object({ ...base, month, stats: z.record(z.string(), z.unknown()), seen: z.string().nullable() }),
   achievements: z.object({
     ...base,
     kind: z.enum(['achievement', 'skill', 'book', 'personal', 'lesson', 'memorable']),

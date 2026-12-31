@@ -1,8 +1,8 @@
 /** Totals for any stretch of days, and first drafts of reflections written only from what was recorded. */
-import { clockTime, duration, minutesBetween, plainDate, stamp, weekdayName, type DateKey } from '../lib/dates';
+import { clockTime, duration, minutesBetween, stamp, weekdayName, type DateKey } from '../lib/dates';
 import { MOOD, MOODS } from '../data/constants';
 import { rows } from '../data/store';
-import { habitRate } from './habits';
+import { addUp, habitRate } from './habits';
 import { lensValue, scoreDay } from './score';
 import type { Day, Diary, TaskOn } from './diary';
 import type { Habit, JournalEntry, Mood, SleepLog } from '../data/types';
@@ -15,6 +15,7 @@ export interface Period {
   tasksDone: number;
   finished: TaskOn[];
   open: TaskOn[];
+  skipped: TaskOn[];
   habitsDone: number;
   habitsDue: number;
   habits: { habit: Habit; rate: number | null; done: number; scheduled: number }[];
@@ -33,6 +34,8 @@ export interface Period {
   milestones: { date: DateKey; title: string }[];
   activeDays: number;
   best: { date: DateKey; value: number } | null;
+  /** The activity score of each day that has one. */
+  scores: Map<DateKey, number>;
   /** Average activity score over the days that have one. */
   score: number | null;
 }
@@ -61,21 +64,23 @@ export function summarise(diary: Diary, keys: DateKey[]): Period {
   const from = keys[0] ?? today;
   const to = keys.at(-1) ?? today;
   const entries = past.flatMap((d) => d.entries);
+  const habits = rows<'habits'>(diary.t.habits).map((habit) => ({ habit, ...habitRate(habit, diary.habitDays(habit.id), from, to, today, s) }));
+  const kept = addUp(habits);
   return {
     days, past,
-    tasksPlanned: tasks.length,
+    tasksPlanned: sum(past.map((d) => d.tasksPlanned)),
     tasksDone: tasks.filter((t) => t.done).length,
     finished: tasks.filter((t) => t.done),
-    open: tasks.filter((t) => !t.done),
-    habitsDone: sum(past.map((d) => d.habitsDone)),
-    habitsDue: sum(past.map((d) => (d.date === today ? d.habitsDone : d.habitsDue))),
-    habits: rows<'habits'>(diary.t.habits)
-      .map((habit) => ({ habit, ...habitRate(habit, diary.habitDays(habit.id), from, to, today, s.habitsCountSkips) }))
-      .filter((h) => h.scheduled || h.done)
+    open: tasks.filter((t) => !t.done && !t.skipped),
+    skipped: tasks.filter((t) => t.skipped),
+    habitsDone: kept.done,
+    habitsDue: kept.scheduled,
+    habits: habits
+      .filter((h) => h.scheduled)
       .sort((a, b) => (b.rate ?? 0) - (a.rate ?? 0)),
     focusMinutes: sum(past.map((d) => d.focusMinutes)),
     focusDays: past.filter((d) => d.focusMinutes > 0).length,
-    water: { logged: watered.length, met: s.waterTarget ? watered.filter((d) => d.water >= s.waterTarget!).length : 0, average: Math.round(avg(watered.map((d) => d.water))) },
+    water: { logged: watered.length, met: watered.filter((d) => d.waterTarget && d.water >= d.waterTarget).length, average: Math.round(avg(watered.map((d) => d.water))) },
     sleep: { nights, average: avg(nights.map((n) => n.minutes)), spread: sleepSpread(nights) },
     moveMinutes: sum(past.map((d) => d.moveMinutes)),
     moveDays: past.filter((d) => d.moveMinutes > 0).length,
@@ -87,6 +92,7 @@ export function summarise(diary: Diary, keys: DateKey[]): Period {
     milestones: past.flatMap((d) => d.milestones.map((title) => ({ date: d.date, title }))),
     activeDays: past.filter((d) => d.logged).length,
     best: scored.length ? scored.reduce((a, b) => (b.value > a.value ? b : a)) : null,
+    scores: new Map(scored.map((d) => [d.date, d.value])),
     score: scored.length ? Math.round(avg(scored.map((d) => d.value))) : null,
   };
 }
@@ -106,7 +112,7 @@ export function draftDaily(diary: Diary, date: DateKey): Record<string, string> 
   const day = diary.day(date);
   const s = diary.settings;
   const done = day.tasks.filter((t) => t.done).map((t) => t.task.title);
-  const open = day.tasks.filter((t) => !t.done).map((t) => t.task.title);
+  const open = day.tasks.filter((t) => !t.done && !t.skipped).map((t) => t.task.title);
   const habits = day.habits.filter((h) => h.status === 'done').map((h) => h.habit.name.toLowerCase());
   const topics = [...new Set(day.problems.map((p) => diary.t.placement_topics[p.topicId]?.name).filter(Boolean))] as string[];
   return {
@@ -120,7 +126,7 @@ export function draftDaily(diary: Diary, date: DateKey): Record<string, string> 
     learned: join(topics.length > 0 && `I worked on ${list(topics)}.`, day.studyMinutes > 0 && `I studied for ${duration(day.studyMinutes)}.`),
     health: join(
       day.sleep && `I slept ${duration(day.sleep.minutes)}.`,
-      day.water > 0 && `I drank ${day.water.toLocaleString('en-US')} ml of water${s.waterTarget ? ` towards ${s.waterTarget.toLocaleString('en-US')}` : ''}.`,
+      day.water > 0 && `I drank ${day.water.toLocaleString('en-US')} ml of water${day.waterTarget ? ` towards ${day.waterTarget.toLocaleString('en-US')}` : ''}.`,
       day.moveMinutes > 0 && `I moved for ${duration(day.moveMinutes)}.`,
       day.mood && `I felt ${MOOD[day.mood.mood].label.toLowerCase()}.`,
     ),
@@ -144,23 +150,6 @@ export function draftWeekly(p: Period): Record<string, string> {
   };
 }
 
-export function draftMonthly(diary: Diary, p: Period): Record<string, string> {
-  const steady = p.habits.filter((h) => (h.rate ?? 0) >= 0.75).map((h) => h.habit.name.toLowerCase());
-  const s = diary.settings;
-  const top = p.moods.slice().sort((a, b) => b.days - a.days)[0];
-  return {
-    goals: p.milestones.length ? `This month I reached ${list(p.milestones.map((m) => `${m.title} (${plainDate(m.date)})`), 6)}.` : '',
-    habits: p.habitsDue ? join(`I kept ${Math.round((p.habitsDone / p.habitsDue) * 100)}% of the habits I had planned.`, steady.length > 0 && `The steadiest: ${list(steady)}.`) : '',
-    health: join(
-      p.sleep.nights.length > 0 && `I slept ${duration(p.sleep.average)} a night across ${n(p.sleep.nights.length, 'logged night')}.`,
-      p.water.logged > 0 && (s.waterTarget ? `I met my water target on ${p.water.met} of ${n(p.water.logged, 'logged day')}.` : `I averaged ${p.water.average.toLocaleString('en-US')} ml of water on the days I logged it.`),
-      p.moveDays > 0 && `I moved on ${n(p.moveDays, 'day')}, ${duration(p.moveMinutes)} in all.`,
-    ),
-    study: join(p.studyMinutes > 0 && `I studied for ${duration(p.studyMinutes)} over ${n(p.studyDays, 'day')}.`, p.solved > 0 && `I solved ${n(p.solved, 'problem')}.`, p.focusMinutes > 0 && `Focused time came to ${duration(p.focusMinutes)}.`),
-    memorable: join(top && `The mood I chose most often was ${MOOD[top.mood].label.toLowerCase()}, on ${n(top.days, 'day')}.`, p.entries.length > 0 && titles(p.entries.filter((e) => e.type === 'memory' || e.type === 'milestone' || e.favorite))),
-    next: '',
-  };
-}
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const titles = (entries: JournalEntry[]) => {
   const named = entries.filter((e) => e.title).map((e) => `\u201c${e.title}\u201d`);

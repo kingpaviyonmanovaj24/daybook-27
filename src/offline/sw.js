@@ -38,7 +38,8 @@ const soon = (promise, ms) => Promise.race([promise, new Promise((_, no) => setT
 
 self.addEventListener('fetch', (e) => {
   const { request } = e;
-  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  // a page asking whether it is still the newest one wants to hear it from the server
+  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin || new URL(request.url).searchParams.has('fresh')) return;
   if (request.mode === 'navigate') {
     // the newest page when it can be had, the kept one otherwise
     e.respondWith(

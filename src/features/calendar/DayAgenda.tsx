@@ -6,6 +6,7 @@ import { createNew, edit } from '../capture/capture';
 import { Rows, StudyRow } from '../today/Agenda';
 import { HabitLine } from '../today/SidePanels';
 import { MoodFace } from '../health/forms';
+import { setEventDone } from '../../logic/actions';
 import { patch, remove, useSettings } from '../../data/store';
 import { CATEGORY, EVENT_KIND, EXERCISE, MOOD } from '../../data/constants';
 import { clockTime, dayOfYear, daysAway, duration, fullDate, type DateKey } from '../../lib/dates';
@@ -168,7 +169,7 @@ export function EventLine({ event, date }: { event: CalendarEvent; date: DateKey
     <li className="group flex items-start gap-3 py-2">
       {event.kind === 'deadline' ? (
         <span className="mt-px">
-          <Tick checked={event.done} label={`${event.done ? 'Reopen' : 'Complete'} ${event.title}`} size={21} onChange={(done) => patch('calendar_events', event.id, { done })} />
+          <Tick checked={event.done} label={`${event.done ? 'Reopen' : 'Complete'} ${event.title}`} size={21} onChange={(done) => setEventDone(event, done)} />
         </span>
       ) : (
         <span className="grid size-[21px] shrink-0 place-items-center text-ink-2">{Icon ? <Icon size={16} strokeWidth={1.7} aria-hidden /> : <Dot tint={CATEGORY[event.category].tint} className="!size-2.5 rounded-[3px]" />}</span>

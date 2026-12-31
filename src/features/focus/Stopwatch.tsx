@@ -1,6 +1,6 @@
 import { Flag, Maximize2, Minimize2, Pause, Play, RotateCcw, Save, Timer as TimerIcon, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { SecondsArc } from './Arc';
+import { SecondsDial } from './Dial';
 import { lapWatch, pauseWatch, resetWatch, startWatch, stopwatchParts, useWatch, watchTime } from './timer';
 import { setRoom, useRoom } from '../../app/room';
 import { put, remove, useRows, useSettings } from '../../data/store';
@@ -48,11 +48,10 @@ export function Stopwatch() {
         <div className="flex justify-end">
           <IconButton icon={quiet ? Minimize2 : Maximize2} label={quiet ? 'Bring everything back (Esc)' : 'Only the stopwatch'} onClick={() => setRoom({ quiet: !quiet, alone: !quiet })} />
         </div>
-        <div className="relative mx-auto mt-1 max-w-[56rem]">
-          <SecondsArc second={w.status === 'idle' ? -1 : Math.floor(total / 1000) % 60} tint="blue" />
-          <div className="absolute inset-x-0 bottom-[17%] text-center">
+        <div className="mt-1">
+          <SecondsDial second={w.status === 'idle' ? -1 : Math.floor(total / 1000) % 60} tint="blue">
             <Readout dim={w.status === 'paused'} />
-          </div>
+          </SecondsDial>
         </div>
         <div className="mt-6 flex items-center justify-center gap-3">
           <IconButton icon={RotateCcw} label="Reset" disabled={w.status === 'idle'} onClick={() => void reset()} />
@@ -92,10 +91,10 @@ function Readout({ dim }: { dim: boolean }) {
   }, [w]);
   return (
     <p role="timer" aria-live="off" className={cn('t-figure leading-[0.95] font-light transition-opacity duration-500', dim && 'opacity-60')}>
-      <span ref={big} className="text-[clamp(3.1rem,12.5vw,8rem)]">
+      <span ref={big} className="text-[clamp(2.5rem,13vw,4rem)]">
         00:00
       </span>
-      <span ref={small} className="text-[clamp(1.3rem,4.6vw,3rem)] text-ink-2">
+      <span ref={small} className="text-[clamp(1.1rem,5vw,1.6rem)] text-ink-2">
         .000
       </span>
     </p>

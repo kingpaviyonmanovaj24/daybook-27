@@ -28,8 +28,8 @@ function Detail({ habit, onClose }: { habit: Habit; onClose: () => void }) {
   const { today, settings: s } = diary;
   const days = diary.habitDays(habit.id);
   const streak = useMemo(() => streakOf(habit, days, today, s.weekStart), [habit, days, today, s.weekStart]);
-  const recent = habitRate(habit, days, addDays(today, -29), today, today, s.habitsCountSkips);
-  const ever = habitRate(habit, days, habit.startDate, today, today, s.habitsCountSkips);
+  const recent = habitRate(habit, days, addDays(today, -29), today, today, s);
+  const ever = habitRate(habit, days, habit.startDate, today, today, s);
   const paused = pausedOn(habit, today);
   const away = isArchived(habit, today);
   const drop = async () => {

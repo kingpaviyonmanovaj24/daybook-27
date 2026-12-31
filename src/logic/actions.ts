@@ -5,17 +5,43 @@ import { clock, instant } from '../lib/clock';
 import { addDays, FIRST_DAY, type DateKey } from '../lib/dates';
 import { habitLogId, pausedOn } from './habits';
 import { occurrenceId, readDiary, type TaskOn } from './diary';
-import type { DayNote, FocusSession, Goal, Habit, HabitLog, Milestone, Mood, Row, Step, StudySession, TableName, Task, Topic } from '../data/types';
+import { cheer, type CheerKind } from '../lib/cheer';
+import { studyName } from './placement';
+import type { CalendarEvent, DayNote, FocusSession, Goal, Habit, HabitLog, Milestone, Mood, Row, Step, StudySession, TableName, Task, TaskOccurrence, Topic } from '../data/types';
 
 const now = () => instant().toISOString();
 const undoOf = (before: Write[]) => () => write(before);
 
 /* ---- tasks ------------------------------------------------------------ */
 
+const occurrence = (item: TaskOn, change: Partial<TaskOccurrence>) => {
+  const id = occurrenceId(item.task.id, item.date);
+  return build('task_occurrences', { id, taskId: item.task.id, date: item.date, done: false, completedAt: null, skipped: false, skippedAt: null, ...change });
+};
+/** A task that has been dealt with needs no more reminding. */
+const quieten = (key: string): Write => ({
+  table: 'reminder_log',
+  put: rows<'reminder_log'>(data().reminder_log)
+    .filter((l) => l.sourceId === key && (l.source === 'task' || l.source === 'overdue') && l.status !== 'done' && l.status !== 'dismissed')
+    .map((l) => build('reminder_log', { ...l, status: 'done', snoozedUntil: null })),
+});
+const saveState = (item: TaskOn, change: Partial<Pick<TaskOn, 'done' | 'completedAt'>> & { skippedAt: string | null }) => {
+  if (!item.repeats) return { table: 'tasks' as const, put: [build('tasks', { ...(data().tasks[item.task.id] ?? item.task), done: false, completedAt: null, ...change })] };
+  return { table: 'task_occurrences' as const, put: [occurrence(item, change)] };
+};
+
 export function setTaskDone(item: TaskOn, done: boolean) {
-  const at = done ? now() : null;
-  if (!item.repeats) return void patch('tasks', item.task.id, { done, completedAt: at });
-  put('task_occurrences', { id: occurrenceId(item.task.id, item.date), taskId: item.task.id, date: item.date, done, completedAt: at, skipped: false });
+  write([saveState(item, { done, completedAt: done ? now() : null, skippedAt: null }), ...(done ? [quieten(item.key)] : [])]);
+  // only a real change from open to finished is worth a dance
+  if (done && !item.done) cheer('task', item.task.title);
+}
+/** Skipping is a decision, and stays visible as one. */
+export function setTaskSkipped(item: TaskOn, skipped: boolean): () => void {
+  const table = item.repeats ? 'task_occurrences' : 'tasks';
+  const id = item.repeats ? occurrenceId(item.task.id, item.date) : item.task.id;
+  const before = data()[table][id];
+  write([saveState(item, { skippedAt: skipped ? now() : null }), ...(skipped ? [quieten(item.key)] : [])]);
+  return undoOf([before ? { table, put: [before] } : { table, remove: [id] }]);
 }
 
 const occurrencesOf = (taskId: string) => rows<'task_occurrences'>(data().task_occurrences).filter((o) => o.taskId === taskId);
@@ -27,7 +53,7 @@ export function deleteTask(item: TaskOn, scope: 'day' | 'after' | 'all' = 'all')
   if (item.repeats && scope === 'day') {
     const id = occurrenceId(task.id, date);
     const before = data().task_occurrences[id];
-    put('task_occurrences', { id, taskId: task.id, date, done: false, completedAt: null, skipped: true });
+    write([{ table: 'task_occurrences', put: [occurrence(item, { skipped: true })] }]);
     return undoOf([before ? { table: 'task_occurrences', put: [before] } : { table: 'task_occurrences', remove: [id] }]);
   }
   if (item.repeats && scope === 'after' && date > task.date) {
@@ -38,28 +64,32 @@ export function deleteTask(item: TaskOn, scope: 'day' | 'after' | 'all' = 'all')
   return undoOf([{ table: 'tasks', put: [task] }, { table: 'task_occurrences', put: occ }]);
 }
 
-/** Moves a task to another day. One day of a repeating task becomes a task of its own. */
-export function moveTask(item: TaskOn, to: DateKey): () => void {
+/** Gives a task another day and remembers the one it had. The task itself stays the same record, so it can never be doubled. */
+export const replanned = (task: Task, to: DateKey, change: Partial<Task> = {}): Task =>
+  build('tasks', { ...task, ...change, date: to, ...(to !== task.date && { skippedAt: null, moves: [...task.moves, { date: task.date, start: task.start, at: now() }].slice(-60) }) });
+
+function moving(item: TaskOn, to: DateKey, change: Partial<Task>): { writes: Write[]; back: Write[] } {
   const { task, date } = item;
-  if (!item.repeats) {
-    patch('tasks', task.id, { date: to });
-    return undoOf([{ table: 'tasks', put: [task] }]);
-  }
+  if (!item.repeats) return { writes: [{ table: 'tasks', put: [replanned(task, to, change)] }, quieten(item.key)], back: [{ table: 'tasks', put: [task] }] };
   const id = occurrenceId(task.id, date);
   const before = data().task_occurrences[id];
-  const copy = build('tasks', { ...task, id: undefined, date: to, repeat: null, done: false, completedAt: null });
-  write([
-    { table: 'tasks', put: [copy] },
-    { table: 'task_occurrences', put: [build('task_occurrences', { id, taskId: task.id, date, done: false, completedAt: null, skipped: true })] },
-  ]);
-  return undoOf([{ table: 'tasks', remove: [copy.id] }, before ? { table: 'task_occurrences', put: [before] } : { table: 'task_occurrences', remove: [id] }]);
+  const copy = build('tasks', { ...task, ...change, id: undefined, date: to, repeat: null, done: false, completedAt: null, skippedAt: null, moves: [{ date, start: task.start, at: now() }] });
+  return {
+    writes: [{ table: 'tasks', put: [copy] }, { table: 'task_occurrences', put: [occurrence(item, { skipped: true })] }, quieten(item.key)],
+    back: [{ table: 'tasks', remove: [copy.id] }, before ? { table: 'task_occurrences', put: [before] } : { table: 'task_occurrences', remove: [id] }],
+  };
 }
-
-/** A backlog of one-off tasks, moved or deleted as one change with one way back. */
+/** Moves a task to another day, and optionally another time. One day of a repeating task becomes a task of its own. */
+export function moveTask(item: TaskOn, to: DateKey, change: Partial<Pick<Task, 'start' | 'end'>> = {}): () => void {
+  const { writes, back } = moving(item, to, change);
+  write(writes);
+  return undoOf(back);
+}
+/** Several tasks, moved as one change with one way back. */
 export function moveTasks(items: readonly TaskOn[], to: DateKey): () => void {
-  const before = items.map((x) => x.task);
-  write([{ table: 'tasks', put: before.map((t) => build('tasks', { ...t, date: to })) }]);
-  return undoOf([{ table: 'tasks', put: before }]);
+  const all = items.map((x) => moving(x, to, {}));
+  write(all.flatMap((x) => x.writes));
+  return undoOf(all.flatMap((x) => x.back));
 }
 export function deleteTasks(items: readonly TaskOn[]): () => void {
   const before = items.map((x) => x.task);
@@ -69,7 +99,7 @@ export function deleteTasks(items: readonly TaskOn[]): () => void {
 
 export const blankTask = (date: DateKey, change: Partial<Task> = {}): Draft<'tasks'> => ({
   title: '', description: '', notes: '', category: 'personal', priority: 'medium', date, start: null, end: null, done: false, completedAt: null,
-  repeat: null, remind: null, goalId: null, milestoneId: null, projectId: null, order: Date.now(), ...change,
+  repeat: null, remind: null, goalId: null, milestoneId: null, projectId: null, order: Date.now(), skippedAt: null, moves: [], ...change,
 });
 
 /* ---- habits ------------------------------------------------------------ */
@@ -77,7 +107,11 @@ export const blankTask = (date: DateKey, change: Partial<Task> = {}): Draft<'tas
 export function setHabit(habitId: string, day: DateKey, status: HabitLog['status'] | 'open') {
   const id = habitLogId(habitId, day);
   if (status === 'open') write([{ table: 'habit_logs', remove: [id] }]);
-  else put('habit_logs', { id, habitId, date: day, status });
+  else {
+    const was = data().habit_logs[id]?.status;
+    put('habit_logs', { id, habitId, date: day, status });
+    if (status === 'done' && was !== 'done') cheer('habit', data().habits[habitId]?.name);
+  }
 }
 export function pauseHabit(h: Habit) {
   const { today } = clock();
@@ -100,13 +134,26 @@ export function deleteHabit(h: Habit): () => void {
 /* ---- health ------------------------------------------------------------ */
 
 export function addWater(ml: number, date: DateKey): Row<'water_logs'> {
-  return put('water_logs', { date, time: clock().time, ml: Math.round(ml) });
+  const before = readDiary().day(date).water;
+  const row = put('water_logs', { date, time: clock().time, ml: Math.round(ml) });
+  const target = settings().waterTarget;
+  // the first time today's target is crossed, and only then
+  if (target && date === clock().today && before < target && before + row.ml >= target) cheerOnce('water', `${target.toLocaleString('en-US')} ml`);
+  return row;
+}
+/** Celebrates something at most once a day, on every device. */
+export function cheerOnce(kind: CheerKind, title?: string, detail?: string) {
+  const { today } = clock();
+  const cheered = data().day_notes[`day:${today}`]?.cheered ?? [];
+  if (cheered.includes(kind)) return;
+  saveDay(today, { cheered: [...cheered, kind] });
+  cheer(kind, title, detail);
 }
 export const setMood = (date: DateKey, mood: Mood, note?: string) =>
   put('mood_logs', { id: `mood:${date}`, date, mood, note: note ?? data().mood_logs[`mood:${date}`]?.note ?? '' });
 export const clearMood = (date: DateKey) => write([{ table: 'mood_logs', remove: [`mood:${date}`] }]);
 
-const blankDay = (date: DateKey): Draft<'day_notes'> => ({ id: `day:${date}`, date, important: '', mainGoal: '', improve: '', lookForward: '', wellness: [], healthNote: '', rest: false, milestone: '' });
+const blankDay = (date: DateKey): Draft<'day_notes'> => ({ id: `day:${date}`, date, important: '', mainGoal: '', improve: '', lookForward: '', wellness: [], healthNote: '', rest: false, milestone: '', cheered: [] });
 /** One page per day; saving always lands on the same one. */
 export function saveDay(date: DateKey, change: Partial<DayNote>) {
   put('day_notes', { ...blankDay(date), ...data().day_notes[`day:${date}`], ...change, id: `day:${date}`, date });
@@ -120,6 +167,12 @@ export function toggleWellness(date: DateKey, id: string) {
 
 export function setMilestone(m: Milestone, done: boolean) {
   patch('goal_milestones', m.id, { done, completedOn: done ? clock().today : null });
+  if (done && !m.done) reached(m);
+}
+function reached(m: Milestone) {
+  const all = rows<'goal_milestones'>(data().goal_milestones).filter((x) => x.goalId === m.goalId);
+  const n = all.filter((x) => x.done).length;
+  cheer('milestone', m.title, n === all.length ? 'Every milestone is reached. Mark the goal as reached when it feels finished.' : `${m.title}, ${n} of ${all.length} on the way up.`);
 }
 /** Ticking the last step finishes the milestone; reopening a step reopens it. */
 export function setStep(m: Milestone, stepId: string, done: boolean): { finished: boolean } {
@@ -127,10 +180,13 @@ export function setStep(m: Milestone, stepId: string, done: boolean): { finished
   const all = steps.every((s) => s.done);
   const finished = all && !m.done;
   patch('goal_milestones', m.id, { steps, ...(finished ? { done: true, completedOn: clock().today } : !all && m.done ? { done: false, completedOn: null } : {}) });
+  if (finished) reached(m);
+  else if (done) cheer('task', steps.find((x) => x.id === stepId)?.text, undefined, true);
   return { finished };
 }
 export function setGoalStatus(goal: Goal, status: Goal['status']) {
   patch('goals', goal.id, { status, completedOn: status === 'completed' ? (goal.completedOn ?? clock().today) : null });
+  if (status === 'completed' && goal.status !== 'completed') cheer('goal', goal.title, goal.title);
 }
 /** Removes the goal and its milestones. Tasks and vision cards stay, no longer linked. */
 export function deleteGoal(goal: Goal): () => void {
@@ -161,8 +217,10 @@ export function logFocus(session: Draft<'focus_sessions'>): FocusSession {
   write(writes);
   return row;
 }
-export const setTopicStep = (t: Topic, id: string, done: boolean) =>
-  patch('placement_topics', t.id, { checklist: t.checklist.map((c: Step) => (c.id === id ? { ...c, done } : c)), status: t.status === 'new' && done ? 'learning' : t.status });
+export const setTopicStep = (t: Topic, id: string, done: boolean) => {
+  if (done) cheer('study', t.checklist.find((c) => c.id === id)?.text, undefined, true);
+  return patch('placement_topics', t.id, { checklist: t.checklist.map((c: Step) => (c.id === id ? { ...c, done } : c)), status: t.status === 'new' && done ? 'learning' : t.status });
+};
 
 /* ---- journal ------------------------------------------------------------ */
 
@@ -185,7 +243,7 @@ export function orphanedMedia(): string[] {
   return Object.keys(t.journal_media).filter((id) => !used.has(id));
 }
 /** Run at start-up, when nothing is waiting to be undone. */
-export const sweepMedia = () => discardFiles(orphanedMedia());
+export const sweepMedia = (olderThan = 0) => discardFiles(orphanedMedia().filter((id) => Date.now() - Date.parse(data().journal_media[id]!.createdAt) >= olderThan));
 
 /* ---- the eve of the year ------------------------------------------------ */
 
@@ -200,10 +258,10 @@ export function rehearsal(): Write[] {
     table,
     remove: (Object.values(t[table]) as { id: string; createdAt: string; date: DateKey; actual?: number }[]).filter((r) => early(r) && r.date === FIRST_DAY && (table !== 'placement_study_sessions' || !!r.actual)).map((r) => r.id),
   }));
-  writes.push({ table: 'tasks', put: Object.values(t.tasks).filter((x) => x.done && x.completedAt! < start).map((x) => ({ ...x, done: false, completedAt: null })) });
-  writes.push({ table: 'task_occurrences', remove: Object.values(t.task_occurrences).filter((o) => o.done && o.completedAt! < start).map((o) => o.id) });
+  writes.push({ table: 'tasks', put: Object.values(t.tasks).filter((x) => (x.done && x.completedAt! < start) || (x.skippedAt && x.skippedAt < start)).map((x) => build('tasks', { ...x, done: false, completedAt: null, skippedAt: null })) });
+  writes.push({ table: 'task_occurrences', remove: Object.values(t.task_occurrences).filter((o) => (o.done && o.completedAt! < start) || (o.skippedAt && o.skippedAt < start)).map((o) => o.id) });
   const page = t.day_notes[`day:${FIRST_DAY}`];
-  if (page && early(page) && page.wellness.length) writes.push({ table: 'day_notes', put: [{ ...page, wellness: [] }] });
+  if (page && early(page) && (page.wellness.length || page.cheered.length)) writes.push({ table: 'day_notes', put: [build('day_notes', { ...page, wellness: [], cheered: [] })] });
   return writes.filter((w) => w.put?.length || w.remove?.length);
 }
 export const clearRehearsal = () => write(rehearsal());
@@ -212,4 +270,11 @@ export const clearRehearsal = () => write(rehearsal());
 export const dayFor = (date: DateKey) => readDiary().day(date);
 
 /** A finished study session counts the time it was planned for, unless the timer measured more. */
-export const finishStudy = (s: StudySession, done: boolean) => patch('placement_study_sessions', s.id, { done, actual: done ? Math.max(s.actual, s.planned) : s.actual === s.planned ? 0 : s.actual });
+export function finishStudy(s: StudySession, done: boolean) {
+  patch('placement_study_sessions', s.id, { done, actual: done ? Math.max(s.actual, s.planned) : s.actual === s.planned ? 0 : s.actual });
+  if (done && !s.done) cheer('study', studyName(s));
+}
+export function setEventDone(e: CalendarEvent, done: boolean) {
+  patch('calendar_events', e.id, { done });
+  if (done && !e.done) cheer('task', e.title);
+}

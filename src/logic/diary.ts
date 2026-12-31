@@ -4,10 +4,10 @@
  */
 import { useMemo } from 'react';
 import { data, rows, settings, useData, useSettings, type Tables } from '../data/store';
-import { clock, useToday } from '../lib/clock';
+import { clock, local, useToday } from '../lib/clock';
 import { occursOn } from '../lib/recurrence';
 import { addDays, type DateKey } from '../lib/dates';
-import { doneInWeek, groupHabitLogs, isFlexible, scheduledOn, type HabitDays } from './habits';
+import { addUp, doneInWeek, groupHabitLogs, habitRate, isFlexible, scheduledOn, type HabitDays } from './habits';
 import type {
   Achievement, CalendarEvent, DayNote, ExerciseLog, FocusSession, Goal, Habit, HabitLog, JournalEntry, Milestone, MoodLog, Problem, Settings,
   SleepLog, StopwatchSession, StudySession, Task, TaskOccurrence, WaterLog,
@@ -20,7 +20,15 @@ export interface TaskOn {
   date: DateKey;
   done: boolean;
   completedAt: string | null;
+  /** Someone chose to skip it. */
+  skipped: boolean;
   repeats: boolean;
+}
+/** A task that was planned for a day and has since been given another one. */
+export interface MovedTask {
+  task: Task;
+  /** Moved only after the day was over, so the day still counts it as planned. */
+  late: boolean;
 }
 export interface HabitOn {
   habit: Habit;
@@ -33,11 +41,17 @@ export interface Day {
   date: DateKey;
   tasks: TaskOn[];
   tasksDone: number;
+  tasksSkipped: number;
+  /** Tasks that were planned for the day, including those moved on after it ended. */
+  tasksPlanned: number;
+  moved: MovedTask[];
   events: CalendarEvent[];
   habits: HabitOn[];
   habitsDue: number;
   habitsDone: number;
   water: number;
+  /** The target that applied on this day. Changing it today never rewrites the past. */
+  waterTarget: number | null;
   waterLogs: WaterLog[];
   sleep: SleepLog | null;
   moves: ExerciseLog[];
@@ -76,22 +90,35 @@ function byDate<T extends Dated>(table: Record<string, T>): Map<DateKey, T[]> {
   }
   return map;
 }
-const splits = new WeakMap<object, { once: Map<DateKey, Task[]>; repeating: Task[] }>();
+interface Split {
+  once: Map<DateKey, Task[]>;
+  repeating: Task[];
+  moved: Map<DateKey, MovedTask[]>;
+}
+const splits = new WeakMap<object, Split>();
 function splitTasks(table: Record<string, Task>) {
   let split = splits.get(table);
   if (!split) {
     const once: Record<string, Task> = {};
     const repeating: Task[] = [];
+    const moved: Split['moved'] = new Map();
     for (const t of Object.values(table)) {
       if (t.repeat) repeating.push(t);
       else once[t.id] = t;
+      const seen = new Set([t.date]);
+      for (const m of t.moves.toReversed()) {
+        if (seen.has(m.date)) continue;
+        seen.add(m.date);
+        moved.set(m.date, [...(moved.get(m.date) ?? []), { task: t, late: local(m.at).key > m.date }]);
+      }
     }
-    split = { once: byDate(once), repeating };
+    split = { once: byDate(once), repeating, moved };
     splits.set(table, split);
   }
   return split;
 }
 
+const weekly = (h: Habit) => (h.frequency.kind === 'weekly' ? h.frequency.times : 0);
 export const occurrenceId = (taskId: string, day: DateKey) => `${taskId}:${day}`;
 export const byTime = (a: TaskOn, b: TaskOn) =>
   (a.task.start ?? '99') < (b.task.start ?? '99') ? -1 : (a.task.start ?? '99') > (b.task.start ?? '99') ? 1 : a.task.order - b.task.order || (a.task.createdAt < b.task.createdAt ? -1 : 1);
@@ -109,12 +136,12 @@ export class Diary {
 
   tasksOn(day: DateKey): TaskOn[] {
     const { once, repeating } = splitTasks(this.t.tasks);
-    const out: TaskOn[] = (once.get(day) ?? []).map((task) => ({ key: task.id, task, date: day, done: task.done, completedAt: task.completedAt, repeats: false }));
+    const out: TaskOn[] = (once.get(day) ?? []).map((task) => ({ key: task.id, task, date: day, done: task.done, completedAt: task.completedAt, skipped: !task.done && !!task.skippedAt, repeats: false }));
     for (const task of repeating) {
       if (!occursOn(task.date, task.repeat, day)) continue;
       const occ = this.t.task_occurrences[occurrenceId(task.id, day)] as TaskOccurrence | undefined;
       if (occ?.skipped) continue;
-      out.push({ key: occurrenceId(task.id, day), task, date: day, done: occ?.done ?? false, completedAt: occ?.completedAt ?? null, repeats: true });
+      out.push({ key: occurrenceId(task.id, day), task, date: day, done: occ?.done ?? false, completedAt: occ?.completedAt ?? null, skipped: !occ?.done && !!occ?.skippedAt, repeats: true });
     }
     return out.sort(byTime);
   }
@@ -129,10 +156,19 @@ export class Diary {
       .sort((a, b) => ((a.start ?? '') < (b.start ?? '') ? -1 : (a.start ?? '') > (b.start ?? '') ? 1 : a.title.localeCompare(b.title)));
   }
 
-  /** Unfinished one-off tasks from earlier days, the latest first. Repeating tasks start afresh instead of piling up. */
+  /** Planned for this day once, and given another day since. */
+  movedFrom(day: DateKey): MovedTask[] {
+    return splitTasks(this.t.tasks).moved.get(day) ?? [];
+  }
+
+  /** Unfinished one-off tasks from earlier days, the latest first. Repeating tasks start afresh, and what was skipped or left in its day's history rests. */
   overdue(): TaskOn[] {
     const out: TaskOn[] = [];
-    for (const [day, list] of splitTasks(this.t.tasks).once) if (day < this.today) for (const task of list) if (!task.done) out.push({ key: task.id, task, date: day, done: false, completedAt: null, repeats: false });
+    for (const [day, list] of splitTasks(this.t.tasks).once) {
+      if (day >= this.today) continue;
+      const kept = this.t.daily_reports[`report:${day}`]?.kept;
+      for (const task of list) if (!task.done && !task.skippedAt && !kept?.includes(task.id)) out.push({ key: task.id, task, date: day, done: false, completedAt: null, skipped: false, repeats: false });
+    }
     return out.sort((a, b) => (a.date > b.date ? -1 : a.date < b.date ? 1 : byTime(a, b)));
   }
 
@@ -158,10 +194,16 @@ export class Diary {
     const { t } = this;
     const tasks = this.tasksOn(date);
     const tasksDone = tasks.filter((x) => x.done).length;
+    const tasksSkipped = tasks.filter((x) => x.skipped).length;
+    const moved = this.movedFrom(date);
     const habits = this.habitsOn(date);
     const habitsDone = habits.filter((h) => h.status === 'done').length;
-    // a flexible habit only enters the count on the days it is done
-    const habitsDue = habits.filter((h) => h.status === 'done' || (h.status === 'open' && !h.flexible)).length;
+    // completed out of scheduled. A flexible habit is open to today until its week is full; once a day is over it only counts where it was done
+    const habitsDue = habits.filter((h) => {
+      if (h.status === 'done') return true;
+      if (h.status === 'skipped' && this.settings.skipsAreRest) return false;
+      return !h.flexible || (date === this.today && h.week < weekly(h.habit));
+    }).length;
     const waterLogs = (byDate(t.water_logs).get(date) ?? []).slice().sort((a, b) => (a.time < b.time ? -1 : 1));
     const water = waterLogs.reduce((n, w) => n + w.ml, 0);
     const sleep = byDate(t.sleep_logs).get(date)?.[0] ?? null;
@@ -184,9 +226,9 @@ export class Diary {
     const noted = !!note && (note.wellness.length > 0 || !!(note.important || note.mainGoal || note.improve || note.lookForward || note.healthNote || note.milestone));
     const scored =
       tasksDone > 0 || habitsDone > 0 || water > 0 || !!sleep || moves.length > 0 || !!note?.wellness.length || focusMinutes > 0 || studyMinutes > 0 || problems.some((p) => p.status === 'solved') || entries.length > 0;
-    const logged = scored || habits.some((h) => h.status !== 'open') || !!mood || noted || problems.length > 0 || milestones.length > 0;
+    const logged = scored || habits.some((h) => h.status !== 'open') || tasksSkipped > 0 || !!mood || noted || problems.length > 0 || milestones.length > 0;
     const day: Day = {
-      date, tasks, tasksDone, events: this.eventsOn(date), habits, habitsDue, habitsDone, water, waterLogs, sleep, moves,
+      date, tasks, tasksDone, tasksSkipped, tasksPlanned: tasks.length + moved.filter((m) => m.late).length, moved, events: this.eventsOn(date), habits, habitsDue, habitsDone, water, waterLogs, sleep, moves, waterTarget: t.daily_reports[`report:${date}`]?.waterTarget ?? (t.daily_reports[`report:${date}`] ? null : this.settings.waterTarget),
       moveMinutes: moves.reduce((n, m) => n + m.minutes, 0), mood, note, focus, watches, focusMinutes, study, studyMinutes, problems, entries, milestones, logged, scored,
       planned: tasks.length > 0,
     };
@@ -194,9 +236,20 @@ export class Diary {
     return day;
   }
 
+  /** Every habit over a stretch of days, counted as one. */
+  habitTotals(from: DateKey, to: DateKey) {
+    return addUp(rows<'habits'>(this.t.habits).map((h) => habitRate(h, this.habitDays(h.id), from, to, this.today, this.settings)));
+  }
+
   lastWeek(day: DateKey) {
     return Array.from({ length: 7 }, (_, i) => this.day(addDays(day, i - 6)));
   }
+}
+
+/** Finds a task again by the key it had on its day. */
+export function findTask(diary: Diary, key: string): TaskOn | null {
+  const date = diary.t.tasks[key]?.date ?? key.slice(-10);
+  return diary.tasksOn(date).find((x) => x.key === key) ?? null;
 }
 
 let last: Diary | null = null;

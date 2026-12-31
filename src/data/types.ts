@@ -33,6 +33,8 @@ export type Question = Row<'interview_questions'>;
 export type MockInterview = Row<'mock_interviews'>;
 export type ReviewEntry = Row<'review_entries'>;
 export type MonthlyPlan = Row<'monthly_plans'>;
+export type DailyReport = Row<'daily_reports'>;
+export type MonthlyReview = Row<'monthly_reviews'>;
 export type Achievement = Row<'achievements'>;
 
 export type Category = Task['category'];

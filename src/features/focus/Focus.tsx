@@ -25,7 +25,7 @@ export default function Focus() {
   return (
     <>
       {!quiet && (
-        <PageHeader title={mode === 'timer' ? 'Focus' : 'Stopwatch'} lead={mode === 'timer' ? 'One thing at a time, for as long as the light takes to cross the ridge.' : 'For runs, mock tests and anything without an ending yet.'}>
+        <PageHeader title={mode === 'timer' ? 'Focus' : 'Stopwatch'} lead={mode === 'timer' ? 'One thing at a time, once around the circle, then rest.' : 'For runs, mock tests and anything without an ending yet.'}>
           <TabLinks items={TABS} label="Focus tools" />
         </PageHeader>
       )}

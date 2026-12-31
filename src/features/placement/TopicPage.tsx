@@ -59,7 +59,7 @@ export function TopicPage({ track }: { track: Topic['track'] }) {
             placeholder={`Add a topic to ${TRACK[track].label}`}
             className="mb-3 rounded-well bg-well px-3 py-1.5"
             onAdd={(name) => {
-              const row = put('placement_topics', { track, name, status: 'new', confidence: 0, checklist: [], reviseOn: null, revisedOn: null, notes: '', resources: [], projectIds: [], custom: true, order: Math.max(0, ...topics.map((t) => t.order)) + 1 });
+              const row = put('placement_topics', { track, name, status: 'new', confidence: 0, checklist: [], reviseOn: null, revisedOn: null, notes: '', resources: [], projectIds: [], custom: true, completedOn: null, order: Math.max(0, ...topics.map((t) => t.order)) + 1 });
               setAdding(false);
               show1(row.id);
             }}

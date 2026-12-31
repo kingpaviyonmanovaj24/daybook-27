@@ -1,14 +1,15 @@
 import { Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ml, WaterAdd } from './forms';
 import { WaterGlass } from './WaterGlass';
+import { EditWaterTarget, WaterTargetForm } from './WaterTarget';
 import { ONLY_OPEN, WaterNudge } from '../reminders/nudges';
 import { TargetPrompt } from '../today/SidePanels';
 import { useDiary, type Day } from '../../logic/diary';
 import { summarise } from '../../logic/insights';
 import { remove, saveSettings } from '../../data/store';
 import { clockTime, dayNumber, fullDate, inYear, monthDays, monthOf, relativeDay, toMinutes, weekdayName, weekOf, type DateKey } from '../../lib/dates';
-import { Button, IconButton } from '../../ui/button';
+import { IconButton } from '../../ui/button';
 import { BarFigure } from '../../ui/charts';
 import { DateField, PeriodNav } from '../../ui/dates';
 import { Bar, Count, Fact, Panel } from '../../ui/display';
@@ -45,19 +46,21 @@ export function Water() {
       <div className="grid gap-5">
         <Panel i={1} title={relativeDay(date, diary.today)} actions={<DateField value={date} max={diary.today} onChange={(d) => d && setDate(d)} label="Day" quick={false} className="!h-9 !w-auto" />}>
           <div className="flex items-center gap-7 max-sm:gap-5">
-            <WaterGlass key={date} ml={day.water} target={s.waterTarget} size={236} />
+            <WaterGlass key={date} ml={day.water} target={day.waterTarget} size={236} />
             <div className="min-w-0 flex-1">
               <p className="t-figure text-[2.7rem] leading-none max-sm:text-[2.1rem]">
                 <Count value={day.water} />
               </p>
-              <p className="t-label mt-1.5">millilitres{s.waterTarget ? ` of ${s.waterTarget.toLocaleString('en-US')}` : ''}</p>
-              {s.waterTarget ? (
+              <p className="t-label mt-1.5">millilitres consumed</p>
+              {day.waterTarget ? (
                 <>
-                  <Bar value={day.water / s.waterTarget} tint="blue" label="Water towards the target" className="mt-4" thick />
-                  <p className="t-label mt-2 flex justify-between gap-3">
-                    <span>{day.water >= s.waterTarget ? 'Target reached' : `${ml(s.waterTarget - day.water)} to go`}</span>
-                    <span className="t-figure">{Math.round((day.water / s.waterTarget) * 100)}%</span>
-                  </p>
+                  <Bar value={day.water / day.waterTarget} tint="blue" label="Water towards the target" className="mt-4" thick />
+                  <dl className="mt-3 space-y-1 text-[0.9rem]">
+                    <Split label="Progress">{Math.round((day.water / day.waterTarget) * 100)}%</Split>
+                    <Split label="Remaining">{day.water >= day.waterTarget ? 'Target reached' : ml(day.waterTarget - day.water)}</Split>
+                    <Split label="Target">{ml(day.waterTarget)}</Split>
+                  </dl>
+                  <EditWaterTarget className="mt-2 -ml-1.5" />
                 </>
               ) : (
                 <div className="mt-4">
@@ -93,6 +96,13 @@ export function Water() {
   );
 }
 
+const Split = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div className="flex justify-between gap-3">
+    <dt className="text-ink-2">{label}</dt>
+    <dd className="t-figure text-right">{children}</dd>
+  </div>
+);
+
 function Drinks({ day }: { day: Day }) {
   const diary = useDiary();
   if (!day.waterLogs.length) return null;
@@ -117,15 +127,8 @@ function WaterPlan() {
   return (
     <Panel i={5} title="Your target">
       <div className="grid gap-4">
-        <Field label="Each day" hint="Bodies, weather and activity differ, so there is no one right amount. If you have a medical condition, ask a doctor what suits you.">
-          <span className="flex items-center gap-2">
-            <NumberInput value={s.waterTarget} onChange={(n) => saveSettings({ waterTarget: n >= 250 ? Math.round(n) : null })} min={0} max={10000} step={100} suffix="ml" label="Daily water target in millilitres" className="w-36" />
-            {s.waterTarget !== null && (
-              <Button variant="ghost" size="sm" onClick={() => saveSettings({ waterTarget: null })}>
-                No target
-              </Button>
-            )}
-          </span>
+        <Field label="Each day" group>
+          <WaterTargetForm key={s.waterTarget} />
         </Field>
         <Field label="One-tap glasses" group>
           <span className="grid grid-cols-3 gap-2">
